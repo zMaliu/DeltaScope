@@ -1,4 +1,5 @@
-const { request } = require("../../../utils/api")
+const insightService = require("../../../services/insight");
+const session = require("../../../core/session");
 
 Page({
   data: {
@@ -6,37 +7,27 @@ Page({
     currentUserId: null
   },
   onShow() {
-    const app = getApp()
-    const key = app.globalData.config.STORAGE_KEYS.LOGIN_USER
-    const user = app.globalData.loginUser || wx.getStorageSync(key) || null
-    if (user) {
-      this.setData({ currentUserId: user.user_id })
-    }
-    this.loadData()
+    const user = session.getUser() || null;
+    if (user) this.setData({ currentUserId: user.user_id });
+    this.loadData();
   },
   async loadData() {
-    const res = await request({
-      url: "/api/common/ranking?limit=50"
-    })
-    this.setData({
-      list: res.data || []
-    })
+    const res = await insightService.fetchRanking(50);
+    this.setData({ list: res.data || [] });
   },
   viewFeedback(e) {
-    const questionId = e.currentTarget.dataset.questionId
-    if (!questionId) return
-    const app = getApp()
-    const key = app.globalData.config.STORAGE_KEYS.LOGIN_USER
-    const user = app.globalData.loginUser || wx.getStorageSync(key) || null
-    
-    const item = this.data.list.find(i => i.question_id === questionId && i.user_id === user?.user_id)
+    const questionId = e.currentTarget.dataset.questionId;
+    if (!questionId) return;
+    const user = session.getUser() || null;
+    const currentUserId = user ? user.user_id : null;
+    const item = this.data.list.find((entry) => entry.question_id === questionId && entry.user_id === currentUserId);
     if (item && item.teacher_comment) {
       wx.showModal({
-        title: '老师评语',
+        title: "老师评语",
         content: item.teacher_comment,
         showCancel: false,
-        confirmText: '知道了'
-      })
+        confirmText: "知道了"
+      });
     }
   }
-})
+});

@@ -1,205 +1,142 @@
 # 观微元 DeltaScope
 
-观微元是一个面向数学学习的微信小程序，包含学习内容、每周一题、作答批改、论坛、知识图谱和学习数据等功能。
+观微元是一个面向数学学习的微信小程序，围绕“每周一题”提供出题、提交、批改反馈，以及社区论坛、学习资源、知识地图、学情看板与排行榜。
 
-本项目由三部分组成：
+项目由三部分组成：
 
-- `backend/`：Python Flask API 服务
-- `frontend/miniprogram/`：微信小程序前端
-- `database/schema.sql`：MySQL 建表和示例数据脚本
+- `backend/`：Python Flask 模块化单体 API（`core + modules`）、Alembic 迁移、pytest 测试
+- `frontend/miniprogram/`：微信小程序原生前端（`core/services/presenters/pages` 分层）
+- `docs/`：企业级产品设计、架构、接口契约、开发规范、测试、部署与 ADR 文档
 
-## 推荐方式：Docker 本地启动
+> 项目采用模块化单体架构。完整文档入口见 [docs/README.md](docs/README.md)；参与贡献见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
-这是最适合第一次部署的方式。Docker 会自动准备 Python 运行环境、项目依赖和 MySQL，电脑上不需要另外安装 Python 或 MySQL。
+## 一、推荐启动方式：Docker Compose
 
-### 需要安装什么
-
-1. 安装 [Docker Desktop](https://www.docker.com/products/docker-desktop/)。安装后启动 Docker Desktop，确认它处于运行状态。
-2. 安装最新版[微信开发者工具](https://developers.weixin.qq.com/miniprogram/dev/devtools/download.html)。
-3. 获取本项目代码，并在终端进入项目根目录，也就是能看到 `docker-compose.yml` 的目录。
-
-### 1. 启动后端和数据库
-
-在项目根目录执行：
+需要安装并启动 Docker Desktop、最新版微信开发者工具。
 
 ```bash
 docker compose up -d --build
-```
-
-第一次启动会下载镜像、构建后端并初始化数据库，可能需要几分钟。查看运行状态：
-
-```bash
 docker compose ps
-```
-
-后端启动后，用浏览器打开下面两个地址：
-
-- [http://127.0.0.1:5051/health/live](http://127.0.0.1:5051/health/live)：返回 `{"status":"ok"}` 表示服务已启动
-- [http://127.0.0.1:5051/health/ready](http://127.0.0.1:5051/health/ready)：返回 `{"status":"ok"}` 表示数据库连接正常
-
-查看后端日志：
-
-```bash
 docker compose logs -f backend
 ```
 
-按 `Ctrl+C` 只会退出日志查看，不会停止服务。停止服务：
+- 后端容器启动时自动执行 `python manage.py setup`：Alembic 建表/种子数据迁移 + 幂等创建管理员，然后启动 API。
+- 首次启动/构建可能需要几分钟；数据库健康检查通过后 backend 才启动。
+- 健康检查：
+  - http://127.0.0.1:5051/health/live → `{"status":"ok"}`
+  - http://127.0.0.1:5051/health/ready → `{"status":"ok"}` 表示数据库连接正常
+- 停止：`docker compose down`（保留 `mysql_data`、`uploads_data` 卷）。
+- 完全重置本地数据库：`docker compose down -v && docker compose up -d --build`（会删除本地数据，仅限开发）。
 
-```bash
-docker compose down
-```
+### 小程序联调
 
-数据库和上传文件保存在 Docker volume 中，执行 `down` 不会删除它们。需要重新初始化一个空数据库时才执行：
+1. 微信开发者工具导入目录选择 `frontend/miniprogram`（不要选仓库根目录）。
+2. AppID 可使用项目配置测试 AppID 或自己的 AppID。
+3. 本地设置勾选“不校验合法域名、web-view、TLS 版本以及 HTTPS 证书”（仅本地联调）。
+4. 默认后端地址为 `http://127.0.0.1:5051`，统一在 `frontend/miniprogram/core/config.js` 修改；真机调试需改为局域网可达地址，正式发布改为 HTTPS 域名。
+5. 首次可注册学生账号（11 位手机号、密码至少 8 位）；教师身份通过“我的 → 教师身份认证”输入认证码（Compose 开发默认 `gdutmath`，来自 `TEACHER_AUTH_CODE`），或由管理员在权限管理页授予。
+6. 管理员：本地 Compose 默认账号 `admin`、密码 `admin12345`（`ADMIN_ACCOUNT/ADMIN_PASSWORD` 在首次 bootstrap 时写入数据库）。在小程序登录页“手机号 / 账号”输入 `admin` 即可登录权限管理页；生产环境必须使用随机强密码。
 
-```bash
-docker compose down -v
-docker compose up -d --build
-```
+## 二、手动本地启动（不使用 Docker）
 
-`down -v` 会删除本地数据库数据，请确认不再需要旧数据后再执行。
+需要 Python 3.9+（推荐 3.11）、MySQL 8.0+、Node.js 22（仅工具链使用）。
 
-### 2. 在微信开发者工具中打开小程序
+### 1. 准备数据库
 
-1. 打开微信开发者工具，选择“导入项目”。
-2. 项目目录选择本项目中的 `frontend/miniprogram`，不要选择仓库根目录。
-3. AppID 可以使用项目配置中的测试 AppID，也可以改成自己的小程序 AppID。
-4. 打开“详情 -> 本地设置”，确认“**不校验合法域名、web-view（业务域名）、TLS 版本以及 HTTPS 证书**”已勾选。它只适用于本地联调，正式发布前必须关闭并配置 HTTPS 合法域名。
-5. 点击编译。前端默认请求 `http://127.0.0.1:5051`，与上面的 Docker 端口一致，不需要改代码。
-
-### 3. 第一次登录
-
-- 学生：在小程序中注册一个 11 位手机号，密码至少 8 位。
-- 教师：先注册学生账号，在“我的”页面使用教师认证码 `gdutmath` 认证。这个值来自 `docker-compose.yml`，只用于本地演示，部署到其他环境时应修改。
-- 管理员：本地 Compose 默认账号是 `admin`，密码是 `admin12345`。这是开发默认值，正式环境必须修改。
-
-如果只想验证后端，不需要先登录，直接访问两个健康检查地址即可。
-
-### Docker 常见问题
-
-**端口 5051 被占用**：修改 `docker-compose.yml` 中的端口映射，例如改为 `5052:5051`，同时把 `frontend/miniprogram/config/index.js` 中的 `BASE_URL` 改成 `http://127.0.0.1:5052`，然后重新执行 `docker compose up -d --build`。
-
-**`health/ready` 返回 unavailable**：执行 `docker compose logs db backend`。通常是数据库仍在第一次初始化，等待几十秒后再刷新；也可能是旧 volume 中的数据与当前配置不一致。
-
-**小程序提示网络错误**：确认后端容器正在运行，并在开发者工具中关闭合法域名校验。真机调试时，`127.0.0.1` 指向手机本身，需要改成电脑在局域网中的 IP，并让后端监听 `0.0.0.0`。
-
-**修改了 `schema.sql` 但数据库没有变化**：MySQL 只会在空 volume 第一次创建时执行初始化脚本。确认数据可以删除后，执行 `docker compose down -v` 再启动。
-
-## 不使用 Docker 的本地安装方式
-
-如果电脑不能使用 Docker，也可以手动安装 Python 3.9+、MySQL 8.0+ 和微信开发者工具。
-
-### 1. 初始化 MySQL
-
-先用 MySQL 管理员账号登录：
-
-```bash
-mysql -u root -p
-```
-
-在 MySQL 中执行下面的 SQL。请把 `change-this-password` 换成你自己的本地数据库密码：
+以 MySQL 管理员登录，创建数据库与专用账号（示例密码请替换）：
 
 ```sql
 CREATE DATABASE IF NOT EXISTS deltascope
   DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER IF NOT EXISTS 'deltascope'@'127.0.0.1'
-  IDENTIFIED BY 'change-this-password';
+CREATE USER IF NOT EXISTS 'deltascope'@'127.0.0.1' IDENTIFIED BY 'change-this-password';
 GRANT ALL PRIVILEGES ON deltascope.* TO 'deltascope'@'127.0.0.1';
 FLUSH PRIVILEGES;
-EXIT;
 ```
 
-导入表结构和示例数据：
-
-macOS/Linux：
+### 2. 安装后端依赖与配置
 
 ```bash
-mysql -u root -p deltascope < database/schema.sql
+cd backend
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt   # 运行+开发工具；仅运行可用 requirements.txt
+cp .env.example .env                   # 编辑 DB_*、ADMIN_PASSWORD、TOKEN_SECRET、TEACHER_AUTH_CODE 等
+set -a && source .env && set +a          # 后端不会自动读取 .env，需加载到当前终端
+python manage.py setup                 # Alembic 迁移 + 创建管理员
+python main.py                         # 默认 http://127.0.0.1:5051
 ```
 
-Windows PowerShell：
+Windows PowerShell 加载 `.env`：
 
 ```powershell
-Get-Content database/schema.sql | mysql -u root -p deltascope
-```
-
-### 2. 安装后端依赖
-
-macOS/Linux：
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r backend/requirements.txt
-```
-
-Windows PowerShell：
-
-```powershell
-py -3 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r backend/requirements.txt
-```
-
-复制配置模板：
-
-```bash
-cp backend/.env.example backend/.env
-```
-
-编辑 `backend/.env`，至少填写：
-
-```dotenv
-DB_PASSWORD=change-this-password
-ADMIN_PASSWORD=admin12345
-TOKEN_SECRET=local-development-secret
-TEACHER_AUTH_CODE=gdutmath
-```
-
-后端不会自动读取 `.env` 文件，需要在启动前把变量加载到当前终端。macOS/Linux 使用：
-
-```bash
-set -a
-source backend/.env
-set +a
-python backend/main.py
-```
-
-Windows PowerShell 使用：
-
-```powershell
-Get-Content backend/.env | Where-Object { $_ -and $_ -notmatch '^\s*#' } | ForEach-Object {
+Get-Content .env | Where-Object { $_ -and $_ -notmatch '^\s*#' } | ForEach-Object {
   $name, $value = $_ -split '=', 2
   Set-Item -Path "Env:$name" -Value $value
 }
-python backend/main.py
+python manage.py setup
+python main.py
 ```
 
-看到后端监听 `5051` 后，再按上面的微信开发者工具步骤导入 `frontend/miniprogram`。
+管理命令：
 
-## 运行测试
+| 命令 | 说明 |
+|---|---|
+| `python manage.py migrate` | 应用全部 Alembic 迁移（建表 + 种子内容） |
+| `python manage.py bootstrap-admin` | 按环境变量创建/确认管理员，幂等 |
+| `python manage.py setup` | migrate + bootstrap-admin |
 
-手动安装方式下，在项目根目录执行。macOS/Linux：
+## 三、测试与质量工具
 
 ```bash
-.venv/bin/python -m unittest discover -s tests -v
-.venv/bin/python tests/run_checks.py
+# 后端（在 backend 目录）
+ruff check app tests manage.py migrations
+black --check app tests manage.py migrations
+mypy app
+python -m pytest                         # 不依赖数据库的单元/契约/架构测试；集成用例自动跳过
+RUN_DB_TESTS=1 python -m pytest          # 需 MySQL，执行迁移与真实全流程集成
+
+# 前端工具链（仓库根目录）
+npm ci
+npm run lint:frontend
+npm run format:frontend:check
+npm run test:frontend
 ```
 
-Windows PowerShell：
+测试分层、CI 与验收清单见 [docs/testing.md](docs/testing.md)。GitHub Actions 配置位于 `.github/workflows/ci.yml`，对每个 PR 执行后端 lint/format/type/pytest(MySQL) 与前端 lint/format/Node tests。
 
-```powershell
-python -m unittest discover -s tests -v
-python tests/run_checks.py
+## 四、架构速览
+
+```text
+backend/app/
+├── core/       配置 Settings、Database/UnitOfWork、错误、HTTP、auth、security
+├── container.py 组合根，手工装配依赖
+└── modules/
+    ├── identity    账号、登录、角色与教师认证、管理员授权、资料
+    ├── assessment  每周一题、提交、批改、分数投影
+    ├── community   论坛帖子
+    ├── learning    学习资源、知识图谱
+    ├── insight     学习事件、学情看板、排行榜读模型
+    └── media       上传与文件访问
+
+frontend/miniprogram/
+├── core/       config/constants/request/session/page-guard
+├── services/   与后端模块对应的领域 API 封装
+├── presenters/ 展示模型（feed 卡片等）
+├── pages/      页面状态与事件（auth/user/admin/student/teacher）
+└── utils/      日期等纯工具
 ```
 
-测试会检查配置、服务启动、接口行为以及数据库连通性，因此需要先启动 MySQL 并正确加载环境变量。
+- 模块只能通过 `public.py` 的 Protocol 跨模块调用，路由不写 SQL，repository 不提交事务，service 控制事务边界。
+- 数据库结构由 `backend/migrations/` 的 Alembic revision 管理，迁移命令说明见 [database/README.md](database/README.md)。
+- 当前版本业务范围：身份与权限、每周一题与批改、社区论坛、学习资源、知识图谱、学情看板与排行榜、媒体上传。
+- 详细设计见 [架构设计](docs/architecture.md)、[业务规则与产品设计](docs/product-design.md)、[接口契约](docs/api-contract.md)、[开发规范](docs/development-guide.md)。
 
-## 生产部署提醒
+## 五、上线前提醒
 
-Docker Compose 配置用于本地开发，里面的管理员密码、教师认证码和 token 密钥都是开发默认值，不能直接用于公网环境。正式部署至少需要：
+Docker Compose 默认值仅用于本地开发：管理员密码、教师认证码、数据库密码、Token 密钥必须替换。生产设置 `APP_ENV=production` 后启动校验会强制数据库密码非空且非 root、`TOKEN_SECRET` ≥32 字符且显式配置、`ADMIN_PASSWORD` 与 `TEACHER_AUTH_CODE` 非空、关闭调试。HTTPS 反向代理、域名白名单、备份与监控等生产化事项见 [docs/deployment.md](docs/deployment.md)。
 
-- 使用独立的 MySQL 账号，不使用 root；
-- 设置 `APP_ENV=production`、随机且不少于 32 个字符的 `TOKEN_SECRET`、管理员密码、教师认证码和微信 AppID/AppSecret；
-- 使用 HTTPS 反向代理，并在微信公众平台配置合法域名；
-- 为数据库和上传目录配置持久化备份；
-- 不把 `.env`、真实密钥和生产数据库密码提交到 Git。
+## 六、文档与变更
+
+- [文档中心](docs/README.md)
+- [变更记录](CHANGELOG.md)
+- [贡献指南](CONTRIBUTING.md)
+- 数据库迁移说明：[database/README.md](database/README.md)

@@ -1,34 +1,35 @@
 import uuid
+from typing import Optional
 
-from flask import Flask, g, jsonify, send_from_directory
+from flask import Flask, g, jsonify
 from pydantic import ValidationError as PydanticValidationError
 from pymysql import MySQLError
 from werkzeug.exceptions import HTTPException
 
-from app.config import APP_ENV, MAX_CONTENT_LENGTH, UPLOADS_DIR, validate_production_config
-from app.database import get_connection
-from app.errors import ApiError
-from app.routers.common_router import common_bp
-from app.routers.student_router import student_bp
-from app.routers.teacher_router import teacher_bp
+from app.container import Container
+from app.core.config import Settings
+from app.core.errors import ApiError
 
 
-def create_app(test_config=None) -> Flask:
-    validate_production_config()
+def create_app(settings: Optional[Settings] = None, container: Optional[Container] = None) -> Flask:
+    settings = settings or Settings.from_env()
+    settings.validate_production_config()
+    container = container or Container(settings)
+
     app = Flask(__name__)
     app.config.update(
-        APP_ENV=APP_ENV,
-        MAX_CONTENT_LENGTH=MAX_CONTENT_LENGTH,
+        APP_ENV=settings.app_env,
+        MAX_CONTENT_LENGTH=settings.max_content_length,
     )
-    if test_config:
-        app.config.update(test_config)
+    app.extensions["settings"] = settings
+    app.extensions["container"] = container
+    app.extensions["token_service"] = container.token_service
 
-    app.register_blueprint(teacher_bp)
-    app.register_blueprint(student_bp)
-    app.register_blueprint(common_bp)
+    for blueprint in container.blueprints():
+        app.register_blueprint(blueprint)
 
     @app.before_request
-    def assign_request_id():
+    def assign_request_id() -> None:
         g.request_id = uuid.uuid4().hex
 
     @app.after_request
@@ -61,11 +62,14 @@ def create_app(test_config=None) -> Flask:
     @app.errorhandler(Exception)
     def handle_unexpected_error(error: Exception):
         app.logger.exception("Unhandled request error (request_id=%s)", g.get("request_id", ""))
-        return jsonify(
-            code=500,
-            message="服务器内部错误",
-            request_id=getattr(g, "request_id", ""),
-        ), 500
+        return (
+            jsonify(
+                code=500,
+                message="服务器内部错误",
+                request_id=getattr(g, "request_id", ""),
+            ),
+            500,
+        )
 
     @app.get("/health/live")
     def liveness():
@@ -74,16 +78,12 @@ def create_app(test_config=None) -> Flask:
     @app.get("/health/ready")
     def readiness():
         try:
-            with get_connection() as connection:
+            with container.db.connection() as connection:
                 with connection.cursor() as cursor:
                     cursor.execute("SELECT 1")
         except MySQLError:
             app.logger.warning("Readiness check failed (request_id=%s)", g.request_id)
             return jsonify(status="unavailable", request_id=g.request_id), 503
         return jsonify(status="ok")
-
-    @app.get("/uploads/<path:filename>")
-    def uploaded_file(filename: str):
-        return send_from_directory(UPLOADS_DIR, filename)
 
     return app

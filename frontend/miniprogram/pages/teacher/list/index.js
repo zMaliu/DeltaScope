@@ -1,41 +1,36 @@
-const { request } = require("../../../utils/api")
+const assessmentService = require("../../../services/assessment");
+const { ROLES, ROUTES } = require("../../../core/constants");
+const { requireRole } = require("../../../core/page-guard");
 
 Page({
   data: {
-    list: [], loading: true, loadError: ''
+    list: [],
+    loading: true,
+    loadError: ""
   },
   onShow() {
-    const app = getApp()
-    const key = app.globalData.config.STORAGE_KEYS.LOGIN_USER
-    const user = app.globalData.loginUser || wx.getStorageSync(key) || null
-    if (!user || user.role !== "teacher") {
-      wx.reLaunch({ url: "/pages/auth/login/index" })
-      return
-    }
-    this.loadData()
+    const user = requireRole(ROLES.TEACHER);
+    if (!user) return;
+    this.loadData();
   },
   async loadData() {
-    this.setData({ loading: true, loadError: '' })
+    this.setData({ loading: true, loadError: "" });
     try {
-      const res = await request({ url: '/api/teacher/submissions/pending' })
-      this.setData({ list: res.data || [] })
-    } catch (error) { this.setData({ loadError: error.message || '答卷加载失败，请重试' }) }
-    finally { this.setData({ loading: false }) }
+      const res = await assessmentService.fetchPendingSubmissions();
+      this.setData({ list: res.data || [] });
+    } catch (error) {
+      this.setData({ loadError: error.message || "答卷加载失败，请重试" });
+    } finally {
+      this.setData({ loading: false });
+    }
   },
   openDetail(e) {
-    const id = e.currentTarget.dataset.id
-    wx.navigateTo({
-      url: `/pages/teacher/detail/index?submissionId=${id}`
-    })
+    wx.navigateTo({ url: `${ROUTES.TEACHER_DETAIL}?submissionId=${e.currentTarget.dataset.id}` });
   },
   goPublish() {
-    wx.navigateTo({
-      url: '/pages/teacher/publish/index'
-    })
+    wx.navigateTo({ url: ROUTES.TEACHER_PUBLISH });
   },
   goProfile() {
-    wx.switchTab({
-      url: "/pages/user/info/index"
-    })
+    wx.switchTab({ url: ROUTES.USER_INFO });
   }
-})
+});

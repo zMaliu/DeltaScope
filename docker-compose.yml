@@ -1,3 +1,5 @@
+name: deltascope
+
 services:
   db:
     image: mysql:8.0
@@ -9,7 +11,6 @@ services:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_local_password}
     volumes:
       - mysql_data:/var/lib/mysql
-      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$${MYSQL_ROOT_PASSWORD} --silent"]
       interval: 5s
@@ -20,6 +21,7 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+    command: ["sh", "-c", "python manage.py setup && python main.py"]
     environment:
       APP_ENV: development
       FLASK_RUN_HOST: 0.0.0.0
@@ -35,8 +37,6 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin12345}
       ADMIN_NICKNAME: ${ADMIN_NICKNAME:-系统管理员}
       TEACHER_AUTH_CODE: ${TEACHER_AUTH_CODE:-gdutmath}
-      WECHAT_APP_ID: ${WECHAT_APP_ID:-}
-      WECHAT_APP_SECRET: ${WECHAT_APP_SECRET:-}
       MAX_CONTENT_LENGTH: 5242880
       MAX_UPLOAD_MB: 5
       UPLOADS_DIR: /app/uploads

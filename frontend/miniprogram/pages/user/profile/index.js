@@ -1,4 +1,7 @@
-const { request } = require("../../../utils/api")
+const profileService = require("../../../services/profile");
+const session = require("../../../core/session");
+const { ROLES, ROUTES } = require("../../../core/constants");
+const { requireRole, homeForRole } = require("../../../core/page-guard");
 
 Page({
   data: {
@@ -15,33 +18,19 @@ Page({
     isEdit: false
   },
   async onLoad(options) {
-    const app = getApp()
-    const key = app.globalData.config.STORAGE_KEYS.LOGIN_USER
-    const user = app.globalData.loginUser || wx.getStorageSync(key) || null
-    if (!user) {
-      wx.reLaunch({ url: "/pages/auth/login/index" })
-      return
-    }
-    this.setData({ role: user.role, isEdit: options.edit === '1' })
+    const user = requireRole([ROLES.STUDENT, ROLES.TEACHER, ROLES.ADMIN]);
+    if (!user) return;
+    this.setData({ role: user.role, isEdit: options.edit === "1" });
     try {
-      const res = await request({ url: "/api/common/profile/me" })
-      
-      // 如果是从信息页主动点击修改过来的，options.edit 会为 '1'
-      const isEdit = options.edit === '1'
-      
-      // 如果不是主动修改，且必要信息已经填过，则直接跳过此页面
+      const res = await profileService.getProfile();
+      const isEdit = options.edit === "1";
       if (!isEdit) {
-        const hasRequired = res.data.real_name && res.data.college && (user.role === 'teacher' || res.data.major)
+        const hasRequired = res.data.real_name && res.data.college && (user.role === "teacher" || res.data.major);
         if (hasRequired) {
-          if (user.role === "teacher") {
-            wx.reLaunch({ url: "/pages/teacher/list/index" })
-          } else {
-            wx.reLaunch({ url: "/pages/student/hall/index" })
-          }
-          return
+          wx.reLaunch({ url: homeForRole(user.role) });
+          return;
         }
       }
-
       this.setData({
         nickname: res.data.nickname || "",
         avatarUrl: res.data.avatar_url || "",
@@ -51,66 +40,71 @@ Page({
         grade: res.data.grade || "",
         className: res.data.class_name || "",
         realName: res.data.real_name || ""
-      })
-    } catch (error) {}
+      });
+    } catch {
+      /* Keep the current form state if loading the profile fails. */
+    }
   },
-  onNicknameInput(e) { this.setData({ nickname: e.detail.value }) },
-  onAvatarInput(e) { this.setData({ avatarUrl: e.detail.value }) },
-  onSchoolInput(e) { this.setData({ school: e.detail.value }) },
-  onCollegeInput(e) { this.setData({ college: e.detail.value }) },
-  onMajorInput(e) { this.setData({ major: e.detail.value }) },
-  onGradeInput(e) { this.setData({ grade: e.detail.value }) },
-  onClassNameInput(e) { this.setData({ className: e.detail.value }) },
-  onRealNameInput(e) { this.setData({ realName: e.detail.value }) },
-  
+  onNicknameInput(e) {
+    this.setData({ nickname: e.detail.value });
+  },
+  onAvatarInput(e) {
+    this.setData({ avatarUrl: e.detail.value });
+  },
+  onSchoolInput(e) {
+    this.setData({ school: e.detail.value });
+  },
+  onCollegeInput(e) {
+    this.setData({ college: e.detail.value });
+  },
+  onMajorInput(e) {
+    this.setData({ major: e.detail.value });
+  },
+  onGradeInput(e) {
+    this.setData({ grade: e.detail.value });
+  },
+  onClassNameInput(e) {
+    this.setData({ className: e.detail.value });
+  },
+  onRealNameInput(e) {
+    this.setData({ realName: e.detail.value });
+  },
   async saveProfile() {
-    if (this.data.saving) return
+    if (this.data.saving) return;
     if (!this.data.realName || !this.data.college) {
-      wx.showToast({ title: "真实姓名和学院为必填项", icon: "none" })
-      return
+      wx.showToast({ title: "真实姓名和学院为必填项", icon: "none" });
+      return;
     }
     if (this.data.role === "student" && !this.data.major) {
-      wx.showToast({ title: "学生必须填写专业", icon: "none" })
-      return
+      wx.showToast({ title: "学生必须填写专业", icon: "none" });
+      return;
     }
-    this.setData({ saving: true })
+    this.setData({ saving: true });
     try {
-      const res = await request({
-        url: "/api/common/profile/update",
-        method: "POST",
-        data: {
-          nickname: this.data.nickname,
-          avatar_url: this.data.avatarUrl,
-          school: this.data.school,
-          college: this.data.college,
-          major: this.data.major,
-          grade: this.data.grade,
-          class_name: this.data.className,
-          real_name: this.data.realName
-        }
-      })
-      const app = getApp()
-      const key = app.globalData.config.STORAGE_KEYS.LOGIN_USER
-      const user = app.globalData.loginUser || wx.getStorageSync(key) || {}
-      const merged = { ...user, nickname: res.data.nickname, real_name: res.data.real_name }
-      app.globalData.loginUser = merged
-      wx.setStorageSync(key, merged)
-      
-      wx.showToast({ title: "保存成功", icon: "success" })
+      const res = await profileService.updateProfile({
+        nickname: this.data.nickname,
+        avatar_url: this.data.avatarUrl,
+        school: this.data.school,
+        college: this.data.college,
+        major: this.data.major,
+        grade: this.data.grade,
+        class_name: this.data.className,
+        real_name: this.data.realName
+      });
+      session.updateUser({ nickname: res.data.nickname, real_name: res.data.real_name });
+      wx.showToast({ title: "保存成功", icon: "success" });
       setTimeout(() => {
-        const pages = getCurrentPages()
+        const pages = getCurrentPages();
         if (pages.length > 1) {
-          wx.navigateBack()
+          wx.navigateBack();
         } else {
-          if (this.data.role === "teacher") {
-            wx.reLaunch({ url: "/pages/teacher/list/index" })
-          } else {
-            wx.reLaunch({ url: "/pages/student/hall/index" })
-          }
+          wx.reLaunch({ url: this.data.role === "teacher" ? ROUTES.TEACHER_LIST : ROUTES.STUDENT_HALL });
         }
-      }, 1000)
+      }, 1000);
     } catch (error) {
-      wx.showToast({ title: error.message || "保存失败", icon: "none" })
-    } finally { this.setData({ saving: false }) }
+      wx.showToast({ title: error.message || "保存失败", icon: "none" });
+    } finally {
+      this.setData({ saving: false });
+    }
   }
-})
+});

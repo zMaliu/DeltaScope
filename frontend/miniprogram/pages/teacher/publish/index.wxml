@@ -20,7 +20,7 @@
     <view class="form-group">
       <text class="label">题目图片 (最多9张)</text>
       <view class="image-list">
-        <image class="preview-img" wx:for="{{imageUrls}}" wx:key="*this" src="{{app.globalData.baseUrl + item}}" mode="aspectFill"></image>
+        <image class="preview-img" wx:for="{{imageUrls}}" wx:key="*this" src="{{baseUrl + item}}" mode="aspectFill"></image>
         <view class="upload-btn" bindtap="chooseImage" wx:if="{{imageUrls.length < 9}}">
           <text class="plus">+</text>
         </view>

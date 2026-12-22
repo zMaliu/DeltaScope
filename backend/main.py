@@ -4,16 +4,21 @@ from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
 
 from app import create_app
-from app.config import FLASK_DEBUG, FLASK_HOST, FLASK_PORT
+from app.core.config import Settings
 
-app = create_app()
+SETTINGS = Settings.from_env()
+APP = create_app(SETTINGS)
+
+FLASK_DEBUG = SETTINGS.flask_debug
+FLASK_HOST = SETTINGS.flask_host
+FLASK_PORT = SETTINGS.flask_port
 
 
-def _probe_host(host):
+def _probe_host(host: str) -> str:
     return "127.0.0.1" if host in {"", "0.0.0.0", "::"} else host
 
 
-def _port_is_open(host, port):
+def _port_is_open(host: str, port: int) -> bool:
     try:
         with socket.create_connection((_probe_host(host), port), timeout=0.5):
             return True
@@ -21,7 +26,7 @@ def _port_is_open(host, port):
         return False
 
 
-def _existing_backend_state(host, port):
+def _existing_backend_state(host: str, port: int) -> str:
     base_url = "http://{}:{}".format(_probe_host(host), port)
     try:
         with urlopen(base_url + "/health/live", timeout=1) as response:
@@ -39,13 +44,15 @@ def _existing_backend_state(host, port):
         return "unrecognized"
 
 
-def main():
+def main() -> None:
     if _port_is_open(FLASK_HOST, FLASK_PORT):
         state = _existing_backend_state(FLASK_HOST, FLASK_PORT)
         if state == "ready":
-            print("DeltaScope backend is already running and ready at http://{}:{}".format(
-                _probe_host(FLASK_HOST), FLASK_PORT
-            ))
+            print(
+                "DeltaScope backend is already running and ready at http://{}:{}".format(
+                    _probe_host(FLASK_HOST), FLASK_PORT
+                )
+            )
             return
         if state == "not_ready":
             raise SystemExit(
@@ -56,7 +63,7 @@ def main():
             "Port {} is occupied by another program. Stop that process or set "
             "FLASK_RUN_PORT to an unused port.".format(FLASK_PORT)
         )
-    app.run(host=FLASK_HOST, port=FLASK_PORT, debug=FLASK_DEBUG)
+    APP.run(host=FLASK_HOST, port=FLASK_PORT, debug=FLASK_DEBUG)
 
 
 if __name__ == "__main__":

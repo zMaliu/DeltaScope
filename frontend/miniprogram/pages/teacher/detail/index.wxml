@@ -19,7 +19,7 @@
         wx:for="{{submission.answer_image_urls}}"
         wx:key="*this"
         class="img"
-        src="{{app.globalData.baseUrl + item}}"
+        src="{{baseUrl + item}}"
         mode="aspectFill"
         bindtap="preview"
         data-index="{{index}}"

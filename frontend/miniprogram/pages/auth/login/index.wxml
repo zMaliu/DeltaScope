@@ -11,7 +11,7 @@
   </view>
   <view class="login-card">
     <view class="card-heading"><text class="card-title">用户登录</text><text class="card-copy">欢迎回来，继续探索数学的美</text></view>
-    <text class="input-label">手机号</text><view class="field-wrap"><view class="field-icon phone-icon"></view><input class="input" type="number" maxlength="11" placeholder="请输入手机号" value="{{phone}}" bindinput="onPhoneInput" /></view>
+    <text class="input-label">手机号 / 账号</text><view class="field-wrap"><view class="field-icon phone-icon"></view><input class="input" type="text" maxlength="64" placeholder="请输入手机号或管理员账号" value="{{account}}" bindinput="onAccountInput" /></view>
     <text class="input-label">密码</text><view class="field-wrap"><view class="field-icon lock-icon"></view><input class="input" password="{{!showPassword}}" maxlength="128" placeholder="请输入登录密码" value="{{password}}" bindinput="onPasswordInput" confirm-type="done" bindconfirm="handleLogin" /><text class="password-toggle" bindtap="togglePassword" role="button" aria-label="{{showPassword ? '隐藏密码' : '显示密码'}}">{{showPassword ? '隐藏' : '显示'}}</text></view>
     <text class="form-error" wx:if="{{error}}" role="alert">{{error}}</text>
     <button class="btn-primary login-button" loading="{{loading}}" disabled="{{loading}}" bindtap="handleLogin">登录 <text class="button-arrow">→</text></button>

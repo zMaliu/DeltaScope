@@ -1,4 +1,6 @@
-const { request } = require("../../../utils/api")
+const adminService = require("../../../services/admin");
+const { ROLES } = require("../../../core/constants");
+const { requireRole } = require("../../../core/page-guard");
 
 Page({
   data: {
@@ -6,46 +8,33 @@ Page({
     users: []
   },
   onShow() {
-    const app = getApp()
-    const key = app.globalData.config.STORAGE_KEYS.LOGIN_USER
-    const user = app.globalData.loginUser || wx.getStorageSync(key) || null
-    if (!user || user.role !== "admin") {
-      wx.reLaunch({ url: "/pages/auth/login/index" })
-      return
-    }
+    requireRole(ROLES.ADMIN);
   },
   onKeywordInput(e) {
-    this.setData({ keyword: e.detail.value })
+    this.setData({ keyword: e.detail.value });
   },
   async searchUsers() {
     try {
-      const res = await request({
-        url: `/api/common/admin/users/search?keyword=${encodeURIComponent(this.data.keyword || "")}`
-      })
-      this.setData({ users: res.data || [] })
+      const res = await adminService.searchUsers(this.data.keyword);
+      this.setData({ users: res.data || [] });
     } catch (error) {
-      wx.showToast({ title: error.message || "查询失败", icon: "none" })
+      wx.showToast({ title: error.message || "查询失败", icon: "none" });
     }
   },
   async grantTeacher(e) {
-    const account = e.currentTarget.dataset.account
-    await this.changeRole("/api/common/admin/role/teacher/grant", account)
+    await this.changeRole("grant", e.currentTarget.dataset.account);
   },
   async revokeTeacher(e) {
-    const account = e.currentTarget.dataset.account
-    await this.changeRole("/api/common/admin/role/teacher/revoke", account)
+    await this.changeRole("revoke", e.currentTarget.dataset.account);
   },
-  async changeRole(url, account) {
+  async changeRole(action, account) {
     try {
-      await request({
-        url,
-        method: "POST",
-        data: { account }
-      })
-      wx.showToast({ title: "操作成功", icon: "success" })
-      this.searchUsers()
+      if (action === "grant") await adminService.grantTeacher(account);
+      else await adminService.revokeTeacher(account);
+      wx.showToast({ title: "操作成功", icon: "success" });
+      this.searchUsers();
     } catch (error) {
-      wx.showToast({ title: error.message || "操作失败", icon: "none" })
+      wx.showToast({ title: error.message || "操作失败", icon: "none" });
     }
   }
-})
+});
