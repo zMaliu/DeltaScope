@@ -57,5 +57,5 @@
 
 ## 7. 相关文档
 
-- [产品设计与业务规则](../../../../product/product-design.md) 第 5.5.2 节、Q17
+- [产品设计与业务规则](../../../../product/product-design.md) 第 5.5.2 节 · [学习内容与知识图谱模块详细设计](../../../../product/modules/learning-content.md)
 - [架构设计](../../../../docs/architecture.md) · [接口契约](../../../../docs/api-contract.md) · [后端开发说明](../../../README.md) · [模块索引](../README.md)

@@ -1,50 +1,43 @@
 # 产品模块详细设计索引
 
-> 本目录用于后续逐模块补充详细产品设计。当前只有索引与统一模板；**总体业务规则以 [../product-design.md](../product-design.md) 为准**。
+> 8 份模块详细设计工作稿已于 2026-12-23 创建，状态均为**工作稿（待评审）**。
+> 总体定位、跨模块规则与待确认问题清单以 [产品设计与业务规则](../product-design.md) 为准；模块文档只展开本模块的场景、页面结构、流程详解与验收标准，不复制总纲。
 
-## 1. 规划文档与状态
+## 1. 模块文档一览
 
-| 文档（规划） | 产品模块 | 状态 | 对应代码（现状） |
-|---|---|---|---|
-| `supermath-ai.md` | 全局调度、学习助手、验证状态与学习记忆 | 待编写 | 暂无 |
-| `weekly-practice.md` | 课程组织的周题教学闭环 | 待编写 | `backend/app/modules/assessment` |
-| `knowledge-commons.md` | 讨论、知识卡、公共知识库 | 待编写 | `backend/app/modules/community`（仅帖子） |
-| `interactive-study.md` | 知识点对话式引导学习 | 待编写 | 暂无 |
-| `learning-archive.md` | 个人档案、错题库、掌握度、KPI | 待编写 | `backend/app/modules/insight`（部分） |
-| `identity-access.md` | 账号角色、课程/教学班/成员、数据范围 | 待编写 | `backend/app/modules/identity`（无课程模型） |
-| `learning-content.md` | 资源中心、知识点体系 | 待编写 | `backend/app/modules/learning` |
-| `media-upload.md` | 题图、作答图片与安全访问 | 待编写 | `backend/app/modules/media` |
+| 文档 | 产品模块 | 文档状态 | 对应代码（现状） | 关联待确认 |
+|---|---|---|---|---|
+| [supermath-ai.md](supermath-ai.md) | SuperMath AI 智能中枢 | 工作稿 | 暂无（规划中的 AI/Agent 编排） | Q02/Q06/Q11/Q13/Q14/Q20 |
+| [weekly-practice.md](weekly-practice.md) | 周题精练 | 工作稿（MVP 部分已实现） | `backend/app/modules/assessment`；学生/教师周题页面 | Q03/Q04/Q05/Q06/Q07/Q08/Q15 |
+| [knowledge-commons.md](knowledge-commons.md) | 智库共研 | 工作稿（MVP 仅帖子） | `backend/app/modules/community`；`pages/student/{forum,compose,note}` | Q09/Q10/Q11/Q15/Q20 |
+| [interactive-study.md](interactive-study.md) | 交互研习 | 工作稿（全部目标规则） | 暂无（规划中的新模块与页面） | Q11/Q12/Q13/Q14/Q15 |
+| [learning-archive.md](learning-archive.md) | 个人学习档案与学情洞察 | 工作稿（MVP 仅计数/看板/排行） | `backend/app/modules/insight`；`pages/student/{learning,ranking}`、`pages/user/info` | Q07/Q08/Q13/Q15/Q16/Q19 |
+| [identity-access.md](identity-access.md) | 身份、课程与权限 | 工作稿（MVP 账号/角色/资料已实现） | `backend/app/modules/identity`；`pages/auth/*`、`pages/user/*`、`pages/admin/permission` | Q03/Q15/Q18 |
+| [learning-content.md](learning-content.md) | 学习内容与知识图谱 | 工作稿（MVP 目录/详情/节点已实现） | `backend/app/modules/learning`；`pages/student/{resources,graph,note}` | Q08/Q12/Q17/Q19 |
+| [media-upload.md](media-upload.md) | 图片上传与访问 | 工作稿（MVP 上传/读取已实现） | `backend/app/modules/media`；`services/upload.js`、提交/发布页 | Q05/Q12/Q14/Q15/Q18 |
 
-> 备注：表格中的 `.md` 是后续要创建的目标文档路径，尚未创建；填写时把状态改为“草稿/评审中/已确认”，并在本表和 `product/README.md` 登记。
+## 2. 模块文档统一结构（已按此撰写）
 
-## 2. 模块文档统一模板
+每份模块文档固定按以下逻辑组织：
 
-每份模块文档使用以下结构（按需增减，不删除必备项）：
-
-```markdown
-# <模块中文名> · 产品模块设计
-
-> 状态：草稿 / 评审中 / 已确认
-> 对应总纲：`product-design.md` 第 x 章
-> 对应代码：`backend/app/modules/<name>/`、`frontend/miniprogram/pages/...`
-> 关联待确认：Qxx、Qyy
-
-## 1. 定位与目标用户
-## 2. 范围与当前实现状态（【已实现】/【目标规则】）
-## 3. 角色、权限与数据可见性
-## 4. 核心对象、字段与状态机
-## 5. 业务流程与规则（正常路径 / 异常路径）
-## 6. AI 参与点、验证状态与人工确认
-## 7. 数据回写、事件与指标埋点
-## 8. 页面、交互与错误文案
-## 9. 验收场景与测试要点
-## 10. 待确认问题与变更记录
+```text
+1. 模块定位        —— 模块在整体产品中的角色、核心价值、边界
+2. 场景            —— 谁在什么时机为了什么目标做什么（表格）
+3. 页面大概结构    —— 当前 MVP 页面结构与目标概念/规划扩展（区分已实现与目标）
+4. 功能详解
+   4.1 流程框架    —— 端到端流程/状态流/分支
+   4.x 规则详解    —— 字段、状态、分支、异常、数据/权限/AI 状态等
+5. 验收标准        —— 已实现 MVP 验收 + 目标规则验收（编号、状态/依据、可观察条件）
+6. 待确认与变更记录 —— 关联 Qxx 与版本记录
 ```
 
-## 3. 编写原则
+> 与早期通用模板的差异：按产品负责人要求，采用“模块定位—场景—页面大概结构—功能详解（流程框架+详解）—验收标准”的统一逻辑；不再单列 AI/数据等固定章节，将相关问题并入功能详解。
 
-- **单一事实源**：跨模块通用规则引用主文档对应章节，不复制大段原文；本文档只写本模块特有的规则、字段、状态、示例与验收场景。
-- **现状与目标分开**：每个功能点注明【已实现】或【目标规则】；未确认的决定标【待确认 Qxx】，不要写成既定事实。
-- **可验收**：每条规则尽量写成“给定…当…则…”或表格化状态机；异常、空状态、权限拒绝、并发与降级行为需要写明。
-- **可追溯**：涉及 AI/Lean 的模块必须引用主文档 4.4 验证状态模型；涉及数据的模块必须写明来源、写入方、可见范围与保留期。
-- **同步更新**：模块文档确认后，如影响接口/数据模型/页面，需同步更新工程文档与对应代码 README。
+## 3. 编写与维护原则
+
+- **单一事实源**：跨模块通用规则（验证状态模型、角色/数据边界、术语）引用 [产品设计总纲](../product-design.md) 对应章节；本目录只写本模块特有的场景、页面、流程、字段、验收。
+- **现状与目标分开**：功能/验收项标注【已实现】或【目标规则】；未确认决定标【待确认 Qxx】，不写成既定事实或验收前提。
+- **可验收**：验收标准使用唯一编号（如 `WP-C01`/`WP-T01`、`KC-T04`、`IS-T08`），写清可观察结果；目标项依赖的 Q 未确认时保留为待定项。
+- **页面以真实页面为准**：当前页面结构按 `frontend/miniprogram/pages` 实际内容描述；目标页面引用 `product/reference/presentation/media/` 原型图标明“概念/规划”，不把原型示例当已上线。
+- **同步更新**：模块文档评审确认后，把状态从“工作稿”更新为“评审中/已确认”，并同步接口契约、架构文档、代码模块/前端 README 与测试；修改或新增模块文档时同步更新本索引与根 README 文档地图。
+- **变更记录**：每份模块文档底部维护版本表；总纲版本变化影响模块规则时同步升版并记录差异。

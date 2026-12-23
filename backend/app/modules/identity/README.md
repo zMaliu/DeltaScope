@@ -71,5 +71,6 @@
 
 ## 8. 相关文档
 
-- [产品设计与业务规则](../../../../product/product-design.md) 第 3、5.5.1 节，附录 Q03/Q15/Q18
+- [产品设计与业务规则](../../../../product/product-design.md) 第 3、5.5.1 节 · [身份、课程与权限模块详细设计](../../../../product/modules/identity-access.md)
+- 关联待确认：Q03、Q15、Q18
 - [架构设计](../../../../docs/architecture.md) · [接口契约](../../../../docs/api-contract.md) · [后端开发说明](../../../README.md) · [模块索引](../README.md)

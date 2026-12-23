@@ -83,4 +83,4 @@ pages → core/page-guard（角色守卫） · presenters（展示模型） · u
 ## 5. 相关入口
 
 - [小程序目录说明](miniprogram/README.md) · [前端测试目录](tests/README.md) · [前端测试策略](../docs/testing.md)
-- [产品设计与业务规则](../product/product-design.md) · [产品工作区](../product/README.md) · [接口契约](../docs/api-contract.md) · [根 README](../README.md)
+- [产品设计与业务规则](../product/product-design.md) · [产品模块详细设计（8 份工作稿）](../product/modules/README.md) · [产品工作区](../product/README.md) · [接口契约](../docs/api-contract.md) · [根 README](../README.md)

@@ -64,5 +64,5 @@
 
 ## 9. 相关文档
 
-- [产品设计与业务规则](../../../../product/product-design.md) 第 5.2 节（智库共研）
+- [产品设计与业务规则](../../../../product/product-design.md) 第 5.2 节 · [智库共研模块详细设计](../../../../product/modules/knowledge-commons.md)
 - [架构设计](../../../../docs/architecture.md) · [接口契约](../../../../docs/api-contract.md) · [后端开发说明](../../../README.md) · [模块索引](../README.md)

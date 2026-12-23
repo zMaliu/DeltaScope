@@ -57,4 +57,5 @@
 
 ## 8. 相关文档
 
-- [产品设计与业务规则](../../../../product/product-design.md) 第 5.5.4 节 · [后端开发说明](../../../README.md) · [模块索引](../README.md) · [接口契约](../../../../docs/api-contract.md)
+- [产品设计与业务规则](../../../../product/product-design.md) 第 5.5.4 节 · [图片上传与访问模块详细设计](../../../../product/modules/media-upload.md)
+- [后端开发说明](../../../README.md) · [模块索引](../README.md) · [接口契约](../../../../docs/api-contract.md)

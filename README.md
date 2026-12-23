@@ -32,7 +32,7 @@ DeltaScope（观微元）以 **SuperMath AI** 为智能中枢，连接 **周题�
 ├── product/                                     # 【产品设计工作区】产品/设计维护
 │   ├── README.md                                # 产品工作区说明、状态标签、文档规划
 │   ├── product-design.md                        # 产品设计与业务规则 v2.0（总纲）
-│   ├── modules/README.md                        # 模块详细文档索引与模板（逐模块补充中）
+│   ├── modules/                                 # 8 份模块详细设计工作稿 + 索引（定位/场景/页面结构/流程/验收）
 │   └── reference/                               # 原始材料归档（只读）
 │       ├── README.md
 │       ├── presentation/                        # 汇报 PPTX/PPTD、pages/、media/（含目标原型图）
@@ -111,7 +111,7 @@ npm run check:docs                                # Markdown 链接与表格检�
 
 | 范围 | 入口 |
 |---|---|
-| 产品 | [产品工作区](product/README.md) · [产品设计与业务规则](product/product-design.md) · [模块文档索引](product/modules/README.md) · [原始材料](product/reference/README.md) |
+| 产品 | [产品工作区](product/README.md) · [产品设计与业务规则](product/product-design.md) · [模块详细设计（8 份工作稿）](product/modules/README.md) · [原始材料](product/reference/README.md) |
 | 工程 | [工程文档中心](docs/README.md) · [架构设计](docs/architecture.md) · [接口契约](docs/api-contract.md) · [开发规范](docs/development-guide.md) · [测试策略](docs/testing.md) · [部署运维](docs/deployment.md) · [ADR](docs/adr/README.md) |
 | 后端 | [后端 README](backend/README.md) · [core](backend/app/core/README.md) · [模块索引](backend/app/modules/README.md) · 各模块 README |
 | 前端 | [前端 README](frontend/README.md) · [小程序 README](frontend/miniprogram/README.md) · [前端测试](frontend/tests/README.md) |

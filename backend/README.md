@@ -100,4 +100,4 @@ RUN_DB_TESTS=1 python -m pytest                 # 需 MySQL 与 DB_* 环境，�
 
 - [模块索引](app/modules/README.md) · [core 说明](app/core/README.md) · [迁移目录](migrations/README.md) · [测试目录](tests/README.md)
 - [架构设计](../docs/architecture.md) · [接口契约](../docs/api-contract.md) · [开发规范](../docs/development-guide.md) · [测试策略](../docs/testing.md) · [部署与运维](../docs/deployment.md) · [ADR](../docs/adr/README.md)
-- [数据库说明](../database/README.md) · [产品工作区](../product/README.md) · [根 README](../README.md)
+- [数据库说明](../database/README.md) · [产品工作区](../product/README.md) · [产品模块详细设计（8 份工作稿）](../product/modules/README.md) · [根 README](../README.md)

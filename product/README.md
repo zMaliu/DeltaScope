@@ -9,8 +9,10 @@
 product/
 ├── README.md               # 本文件：产品工作区导航、维护规范
 ├── product-design.md       # 产品设计与业务规则 v2.0（总纲，当前唯一正式主文档）
-├── modules/                # 后续按业务模块细化的产品设计文档（当前仅有索引与模板）
-│   └── README.md
+├── modules/                # 8 份模块详细设计工作稿 + 索引（定位/场景/页面结构/功能详解/验收标准）
+│   ├── README.md
+│   └── supermath-ai.md · weekly-practice.md · knowledge-commons.md · interactive-study.md
+│       learning-archive.md · identity-access.md · learning-content.md · media-upload.md
 └── reference/              # 原始需求、汇报与原型材料（只读归档）
     ├── README.md
     ├── presentation/       # deltascope-mvp-presentation.pptx/.pptd/pages/media
@@ -34,22 +36,22 @@ product/
 | 【目标规则】 | 已纳入新版产品设计、需要进入迭代 | 拆解任务/排期时引用，不可宣称已上线 |
 | 【待确认 Qxx】 | 方向明确但口径未定 | 先向产品负责人确认，再转为正式条款；不要自行补默认验收 |
 
-## 3. 后续模块详细设计（规划）
+## 3. 模块详细设计（8 份工作稿）
 
-`product/modules/` 用于后续逐模块展开细节；当前只有 [模块文档索引与模板](modules/README.md)。规划如下：
+`product/modules/` 已按“模块定位—场景—页面大概结构—功能详解（流程框架+详解）—验收标准”生成 8 份模块详细设计工作稿；总规则仍以 [产品设计与业务规则](product-design.md) 为准，详情与对应代码现状见 [模块文档索引](modules/README.md)：
 
-| 规划文档 | 产品模块 | 主要对应代码（现状） | 主要内容 |
+| 模块文档 | 产品模块 | 对应代码（现状） | 文档状态 |
 |---|---|---|---|
-| `modules/supermath-ai.md` | SuperMath AI 智能中枢 | 暂无（规划中的 AI/Agent 编排模块） | 任务路由、五步闭环、工具调用、验证状态、记忆回写、降级与审计 |
-| `modules/weekly-practice.md` | 周题精练 | `backend/app/modules/assessment`；学生/教师周题页面 | 教学周期、题目/提交/批改/复盘、AI 错因归档、匿名共性错因 |
-| `modules/knowledge-commons.md` | 智库共研 | `backend/app/modules/community`（当前只有帖子） | 讨论/回复/互动、AI 归类、知识卡流转、公共知识库、内容治理 |
-| `modules/interactive-study.md` | 交互研习 | 暂无（规划中的新模块与页面） | 三阶段会话、分级提示、RAG 个性化、Lean 局部检查、会话档案 |
-| `modules/learning-archive.md` | 个人学习档案 / 错题库 / 学情洞察 | `backend/app/modules/insight`（当前计数/看板/排行） | 档案字段、错题生命周期、知识点掌握、指标口径、学生/教师视图 |
-| `modules/identity-access.md` | 身份、课程与权限 | `backend/app/modules/identity`（当前无课程/教学班） | 注册登录、角色变更、课程/教学班/成员、教师归属、数据可见性 |
-| `modules/learning-content.md` | 学习资源与知识图谱 | `backend/app/modules/learning` | 资源形态、知识点受控词表、与错题/知识卡/推荐关联 |
-| `modules/media-upload.md` | 图片上传与访问 | `backend/app/modules/media`、`frontend/miniprogram/services/upload.js` | 作答图片/题图规则、内容校验、访问控制、保留期 |
+| [supermath-ai.md](modules/supermath-ai.md) | SuperMath AI 智能中枢 | 暂无（规划中的 AI/Agent 编排模块） | 工作稿 |
+| [weekly-practice.md](modules/weekly-practice.md) | 周题精练 | `backend/app/modules/assessment`；学生/教师周题页面 | 工作稿（MVP 部分已实现） |
+| [knowledge-commons.md](modules/knowledge-commons.md) | 智库共研 | `backend/app/modules/community`（当前只有帖子） | 工作稿（MVP 仅帖子） |
+| [interactive-study.md](modules/interactive-study.md) | 交互研习 | 暂无（规划中的新模块与页面） | 工作稿（全为目标规则） |
+| [learning-archive.md](modules/learning-archive.md) | 个人学习档案 / 学情洞察 | `backend/app/modules/insight`（当前计数/看板/排行） | 工作稿（MVP 仅部分） |
+| [identity-access.md](modules/identity-access.md) | 身份、课程与权限 | `backend/app/modules/identity`（当前无课程/教学班） | 工作稿（MVP 账号角色已实现） |
+| [learning-content.md](modules/learning-content.md) | 学习内容与知识图谱 | `backend/app/modules/learning` | 工作稿（MVP 目录/节点已实现） |
+| [media-upload.md](modules/media-upload.md) | 图片上传与访问 | `backend/app/modules/media`、`frontend/miniprogram/services/upload.js` | 工作稿（MVP 上传/读取已实现） |
 
-> 说明：以上为文档规划，不是当前已存在的功能模块。代码模块名与产品场景名的完整对照见根 [README](../README.md#22-产品名称与代码模块对照)。
+> 说明：模块文档为**工作稿（待评审）**，不替代总纲；依赖 Qxx 的待确认条款在确认前不作为开发验收依据。代码模块名与产品场景名的完整对照见根 [README](../README.md#22-产品名称与代码模块对照)。
 
 ## 4. 维护与更新规范
 
@@ -58,7 +60,7 @@ product/
 3. **原型与规则一致**：PPT/原型仅作参考，若与主文档冲突（如笼统的“关键步骤已检查”），以主文档的验证状态规则为准并在设计稿修正；发现新材料冲突时记录到待确认清单。
 4. **原始材料只读**：`reference/` 只归档原件；新的调研、访谈、竞品、课堂试点反馈放 `reference/` 并在 `reference/README.md` 登记，提炼结论写入主文档或模块文档。
 5. **文件命名**：模块文档用全小写短横线英文名，例如 `weekly-practice.md`；新增或改名时同步更新 [模块文档索引](modules/README.md)、本文件与根 README。
-6. **变更记录**：主文档底部维护版本表；每次影响业务规则/范围/口径的修订都要更新版本、日期与说明。
+6. **变更记录**：主文档与各模块文档底部维护版本表；每次影响业务规则/范围/口径的修订都要更新版本、日期与说明。
 
 ## 5. 相关入口
 
