@@ -2,6 +2,22 @@
 
 本项目遵循 Keep a Changelog 结构记录面向开发与架构的显著变更。
 
+## [2026-12-23 · SuperMath AI 三场景联动] - 2026-12-23
+
+### 新增
+
+- **AI 编排与审计**：`SuperMathAiService.run_task` 统一 JSON 任务编排、解析与 `ai_tasks` 成功/失败审计；新增 `GET /api/supermath-ai/overview` 学习中枢聚合；支持管理员显式 `AI_TRUSTED_HOSTS`，本地真实 Key 仅放已忽略的 `backend/.env`。
+- **周题精练 × AI**：提交支持 `answer_text` + 可选图片；开放期 `POST /student/hint` 仅给引导提示；`GET/POST /student/submission/<id>/review` 逐步骤复盘并把错因归档到个人错题库（仅图片时明确未接入 OCR）。新增复盘页与提交页提示面板。
+- **智库共研 × AI**：新增回复；AI 整理仅原作者可触发，生成待作者确认知识卡草稿、来源署名与相似讨论；作者可编辑、确认发布或退回并保留版本；公共知识卡库仅展示已发布版本，另设“我的知识卡”。
+- **交互研习 × AI**：迁移 `study_sessions/study_steps`，实现三阶段会话、个人错题库 + 已发布知识卡检索证据、L1–L4 分级提示与完整讲解门槛、错因复现聚合、完成总结/推荐与中止记录；新增主题/历史/会话页。
+- **学习档案**：`learning_mistakes` 支持同错因复现计数、待确认/已确认/已校正与学生纠正接口；学习页/AI 中枢展示错题记忆、最近研习与公共知识卡。
+
+### 数据与验证
+
+- Alembic `0004_supermath_learning_loop`：`ai_tasks`、`learning_mistakes`、`study_sessions`、`study_steps`、`forum_replies`、`knowledge_cards`、`knowledge_card_revisions` 与 `submissions.answer_text`。
+- 新增 [AI 联动实现说明](docs/supermath-ai-integration.md) 并同步 README、API 契约、模块 README。
+- 后端 ruff/black/mypy/pytest、前端 eslint/prettier/Node 测试通过；使用真实 DeepSeek `deepseek-chat` 经微信开发者工具（CLI + miniprogram-automator）完成登录、AI 中枢、周题提示/复盘、论坛回复/知识卡确认发布、错题确认、交互研习三阶段与总结的端到端验证。
+
 ## [Unreleased] - 2026-12-23
 
 ### 新增功能

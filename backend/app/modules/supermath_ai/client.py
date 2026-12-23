@@ -55,11 +55,13 @@ def normalize_base_url(raw: str, allow_private: bool = False) -> str:
     return urlunsplit((parsed.scheme, netloc, parsed.path.rstrip("/"), "", ""))
 
 
-def ensure_host_allowed(base_url: str, allow_private: bool) -> None:
+def ensure_host_allowed(base_url: str, allow_private: bool, trusted_hosts: Tuple[str, ...] = ()) -> None:
     if allow_private:
         return
     parsed = urlsplit(base_url)
     host = parsed.hostname or ""
+    if host.lower() in {item.strip().lower() for item in trusted_hosts if item.strip()}:
+        return
     port = parsed.port or (443 if parsed.scheme == "https" else 80)
     try:
         infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
@@ -85,9 +87,15 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 class OpenAICompatibleClient:
     """OpenAI-compatible chat completions client (non-streaming, no redirects, bounded response)."""
 
-    def __init__(self, timeout_seconds: int = 30, allow_private_base_url: bool = False) -> None:
+    def __init__(
+        self,
+        timeout_seconds: int = 30,
+        allow_private_base_url: bool = False,
+        trusted_hosts: Tuple[str, ...] = (),
+    ) -> None:
         self._timeout = max(1, int(timeout_seconds))
         self._allow_private = allow_private_base_url
+        self._trusted_hosts = tuple(trusted_hosts)
 
     def chat(
         self,
@@ -99,7 +107,7 @@ class OpenAICompatibleClient:
             base_url = normalize_base_url(config.base_url, self._allow_private)
         except ValueError as exc:
             raise UpstreamError(str(exc)) from exc
-        ensure_host_allowed(base_url, self._allow_private)
+        ensure_host_allowed(base_url, self._allow_private, self._trusted_hosts)
         url = base_url + "/chat/completions"
         payload: Dict[str, Any] = {
             "model": config.model,

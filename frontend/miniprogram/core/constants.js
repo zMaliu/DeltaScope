@@ -39,6 +39,11 @@ const ROUTES = Object.freeze({
   STUDENT_RESOURCES: "/pages/student/resources/index",
   STUDENT_LEARNING: "/pages/student/learning/index",
   STUDENT_NOTE: "/pages/student/note/index",
+  STUDENT_SUPERMATH: "/pages/student/supermath/index",
+  STUDENT_STUDY: "/pages/student/study/index",
+  STUDENT_CARD: "/pages/student/card/index",
+  STUDENT_CARDS: "/pages/student/cards/index",
+  STUDENT_REVIEW: "/pages/student/review/index",
   TEACHER_LIST: "/pages/teacher/list/index",
   TEACHER_DETAIL: "/pages/teacher/detail/index",
   TEACHER_PUBLISH: "/pages/teacher/publish/index"

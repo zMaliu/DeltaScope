@@ -36,6 +36,7 @@ class FakeClient:
 @pytest.fixture
 def ai_store(monkeypatch):
     store = {}
+    tasks = {}
 
     def fake_get(conn, user_id):
         row = store.get(user_id)
@@ -58,6 +59,48 @@ def ai_store(monkeypatch):
     monkeypatch.setattr(ai_repo, "get_user_ai_setting", fake_get)
     monkeypatch.setattr(ai_repo, "upsert_user_ai_setting", fake_upsert)
     monkeypatch.setattr(ai_repo, "delete_user_ai_setting", fake_delete)
+
+    def fake_insert_task(
+        conn,
+        user_id,
+        scene,
+        task_type,
+        source_type,
+        source_id,
+        provider_source,
+        model,
+        prompt_version,
+        status,
+        verification_status,
+        request_excerpt,
+        output_text,
+        output_json,
+        evidence,
+        error_message,
+        latency_ms,
+    ):
+        task_id = len(tasks) + 101
+        tasks[task_id] = {
+            "id": task_id,
+            "user_id": user_id,
+            "scene": scene,
+            "task_type": task_type,
+            "source_type": source_type,
+            "source_id": source_id,
+            "provider_source": provider_source,
+            "model": model,
+            "status": status,
+            "verification_status": verification_status,
+            "output_text": output_text,
+            "output_json": output_json,
+            "evidence": evidence,
+            "error_message": error_message,
+            "latency_ms": latency_ms,
+        }
+        return task_id
+
+    monkeypatch.setattr(ai_repo, "insert_ai_task", fake_insert_task)
+    store["_tasks"] = tasks
     return store
 
 

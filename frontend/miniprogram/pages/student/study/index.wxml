@@ -1,0 +1,63 @@
+<view class="page-shell study-page">
+  <block wx:if="{{!session}}">
+    <view class="study-head">
+      <view><text class="study-kicker">SUPERMATH AI · 三阶段引导</text><text class="study-title">交互研习</text><text class="study-sub">不急着看完整答案，先让每一步都有回应。</text></view>
+      <view class="hub-link" bindtap="goHub">AI 中枢</view>
+    </view>
+    <view wx:if="{{creating}}" class="loading-state">SuperMath AI 正在读取你的学习记忆并准备开场…</view>
+    <block wx:else>
+      <view wx:if="{{error}}" class="error-card"><text>{{error}}</text></view>
+      <view wx:if="{{landingLoading}}" class="loading-state">正在加载知识点…</view>
+      <block wx:else>
+        <view wx:if="{{landingError}}" class="error-card"><text>{{landingError}}</text><button class="quiet-button" bindtap="loadLanding">重新加载</button></view>
+        <view class="topic-heading"><text class="section-title">选一个知识点开始</text><text class="topic-hint">将带入本人错题与已确认知识卡</text></view>
+        <view class="topic-grid">
+          <view wx:for="{{nodes}}" wx:key="id" class="topic-card" bindtap="startSession" data-id="{{item.id}}" role="button">
+            <view class="topic-top"><text class="topic-course">{{item.course || "数学"}}</text><text class="topic-status {{item.status}}">{{item.statusLabel}}</text></view>
+            <text class="topic-name">{{item.name}}</text><text class="topic-desc">{{item.description}}</text><text class="topic-go">开始研习 →</text>
+          </view>
+        </view>
+        <view class="history-section"><view class="topic-heading"><text class="section-title">研习记录</text><text class="topic-hint">{{history.length}} 次</text></view>
+          <view wx:if="{{!history.length}}" class="empty-card"><text>还没有研习记录。挑一个知识点，从理解问题开始。</text></view>
+          <view wx:for="{{history}}" wx:key="id" class="history-row" bindtap="resume" data-id="{{item.id}}" role="button"><view class="history-phase">{{item.phaseLabel}}</view><view class="history-main"><text class="history-topic">{{item.topic}}</text><text class="history-meta">{{item.statusLabel}} · {{item.updatedText}}</text></view><text class="row-arrow">›</text></view>
+        </view>
+      </block>
+    </block>
+  </block>
+  <block wx:else>
+    <view class="session-nav"><text class="back-link" bindtap="backToLanding">‹ 全部研习</text><text class="session-status {{statusKey}}">{{statusLabel}}</text></view>
+    <view class="session-head"><text class="session-kicker">{{session.course || "交互研习"}} · {{phaseLabel}}</text><text class="session-title">{{session.topic}}</text></view>
+    <view class="phase-bar"><view wx:for="{{phaseTabs}}" wx:key="key" class="phase-step {{phaseIndex === index + 1 ? 'current' : ''}} {{phaseIndex > index + 1 ? 'done' : ''}}"><view class="phase-dot">{{phaseIndex > index + 1 ? "✓" : item.num}}</view><text class="phase-name">{{item.label}}</text></view></view>
+    <view wx:if="{{evidence.length}}" class="evidence-panel"><text class="evidence-label">本轮真实依据</text><view class="evidence-chips"><text wx:for="{{evidence}}" wx:key="index" class="evidence-chip {{item.type}}" bindtap="openEvidence" data-type="{{item.type}}" data-id="{{item.id}}">{{item.typeLabel}} · {{item.title}}</text></view></view>
+    <view wx:if="{{loading}}" class="loading-state">正在打开研习记录…</view>
+    <block wx:else>
+      <view class="chat">
+        <view wx:for="{{steps}}" wx:key="id" class="msg-row {{item.isStudent ? 'me' : 'ai'}}">
+          <view class="msg-head"><text class="msg-author">{{item.isStudent ? "你" : "SuperMath AI"}}</text><text class="msg-kind">{{item.kindLabel}}{{item.hint_level > 0 ? " · L" + item.hint_level : ""}}</text><text wx:if="{{item.role === 'ai'}}" class="ai-badge">{{item.statusLabel}}</text></view>
+          <view class="msg-bubble"><text class="msg-text" user-select>{{item.content}}</text></view>
+        </view>
+        <view wx:if="{{!steps.length && session.status === 'active'}}" class="opening-empty"><text class="empty-title">AI 开场尚未生成</text><text class="empty-copy">本次会话已保留，可以重试生成开场问题，不会丢失已有记录。</text><button class="quiet-button" loading="{{submitting}}" bindtap="retryOpening">重新生成开场</button></view>
+      </view>
+      <view wx:if="{{session.summary}}" class="summary-card">
+        <view class="summary-head"><text class="summary-title">{{session.status === "completed" ? "本次研习总结" : "研习中止说明"}}</text><text wx:if="{{session.status === 'completed'}}" class="ai-badge">AI 生成 · 未验证</text></view>
+        <text class="summary-text" user-select>{{session.summary}}</text>
+        <view wx:if="{{recommendations.length}}" class="rec-list"><text class="rec-heading">下一步建议</text><view wx:for="{{recommendations}}" wx:key="index" class="rec-item" bindtap="openRecommendation" data-type="{{item.type}}" data-id="{{item.id}}"><text class="rec-label">{{item.typeLabel}}</text><view class="rec-copy"><text class="rec-title">{{item.title}}</text><text class="rec-reason">{{item.reason}}</text></view><text wx:if="{{item.type === 'knowledge_card' || item.type === 'mistake'}}" class="row-arrow">›</text></view></view>
+      </view>
+      <view wx:if="{{session.status === 'active'}}" class="composer">
+        <view class="composer-top"><text class="composer-title">{{phaseLabel}} · {{session.attempts}} 次有效尝试</text><text class="composer-tip">{{session.can_request_full_solution ? "已可请求完整讲解" : "先写步骤，AI 会按你的卡点回应"}}</text></view>
+        <textarea class="composer-input" maxlength="5000" auto-height placeholder="{{phaseIndex === 1 ? '复述你对已知条件、目标或概念的理解…' : phaseIndex === 2 ? '写下你当前这一步的公式或推理…' : '完成最后一步，或总结本题的关键方法…'}}" value="{{draft}}" bindinput="onDraftInput" disabled="{{submitting}}"></textarea>
+        <text class="composer-note">当前只支持文字/公式输入，图片 OCR 尚未接入。</text>
+        <text wx:if="{{error}}" class="form-error" role="alert">{{error}}</text>
+        <button class="btn-primary submit-step" loading="{{submitting}}" disabled="{{submitting}}" bindtap="submitAttempt">提交这一步 →</button>
+        <view class="composer-actions">
+          <button class="ghost-btn" loading="{{submitting}}" disabled="{{submitting || lastHintLevel >= 4}}" bindtap="requestHint">{{lastHintLevel >= 4 ? "已到完整讲解" : lastHintLevel > 0 ? "再给一级提示" : "要一个提示"}}</button>
+          <button wx:if="{{canAdvance}}" class="ghost-btn warm" disabled="{{submitting}}" bindtap="advancePhase">我理解了，进入下一阶段</button>
+          <button wx:if="{{canFinish}}" class="ghost-btn finish" disabled="{{submitting}}" bindtap="finishSession">完成并总结</button>
+        </view>
+        <button wx:if="{{showFull && lastHintLevel < 4}}" class="full-link" disabled="{{submitting}}" bindtap="requestFullSolution">我已尝试过，请求完整讲解 →</button>
+        <text wx:if="{{canAbort}}" class="abort-link" bindtap="finishSession">暂时结束本次研习</text>
+      </view>
+      <view wx:if="{{session.status !== 'active'}}" class="after-actions"><button class="btn-primary" bindtap="backToLanding">再选一个主题</button><button class="ghost-btn" bindtap="goHub">返回 AI 中枢</button></view>
+    </block>
+  </block>
+</view>

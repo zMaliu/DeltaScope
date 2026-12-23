@@ -6,13 +6,18 @@
   </view>
   <view class="greeting-row"><view><text class="greeting">{{greeting}}，{{nickname}}</text><text class="greeting-sub">今天也留一点时间给好奇心</text></view><text class="greeting-mark">✦</text></view>
   <view class="search-bar home-search" bindtap="goSearch"><view class="search-mark"></view><text class="search-placeholder">搜题目、知识点或学习笔记</text><view class="search-shortcut">搜一搜</view></view>
+  <view class="supermath-entry" bindtap="goSupermath" role="button">
+    <view class="supermath-spark">✦</view>
+    <view class="supermath-copy"><text class="supermath-kicker">SUPERMATH AI</text><text class="supermath-title">从卡点到下一步，让 AI 接着你的思路引导</text><text class="supermath-sub">周题复盘 · 知识卡整理 · 三阶段交互研习</text></view>
+    <text class="supermath-arrow">›</text>
+  </view>
   <view class="daily-card">
     <view class="daily-top"><view class="daily-kicker"><text class="daily-spark">✦</text><text>本周思维挑战</text></view><text class="daily-status {{status === 'graded' ? 'done' : ''}}">{{statusText}}</text></view>
     <block wx:if="{{question}}">
       <text class="daily-title">{{question.title}}</text>
       <text class="daily-desc">{{question.content}}</text>
       <scroll-view scroll-x class="question-images" wx:if="{{question.image_urls.length}}"><image wx:for="{{question.display_image_urls}}" wx:key="*this" class="question-image" src="{{item}}" mode="aspectFill" bindtap="previewQuestion" data-index="{{index}}" /></scroll-view>
-      <view class="challenge-bottom"><view class="deadline"><text class="deadline-label">距离截止</text><text class="deadline-value">{{countdownText}}</text></view><button class="challenge-button" bindtap="goSubmit" disabled="{{status === 'submitted' || (expired && status !== 'graded')}}">{{status === 'graded' ? '查看批改 →' : status === 'submitted' ? '等待批改' : expired ? '已截止' : '开始挑战 →'}}</button></view>
+      <view class="challenge-bottom"><view class="deadline"><text class="deadline-label">距离截止</text><text class="deadline-value">{{countdownText}}</text></view><button class="challenge-button" bindtap="goSubmit" disabled="{{!result && expired}}">{{result ? (status === 'graded' ? '查看反馈与复盘 →' : '查看 AI 复盘 →') : expired ? '已截止' : '开始挑战 →'}}</button></view>
     </block>
     <view wx:elif="{{loadError}}" class="daily-empty"><text class="daily-empty-title">暂时无法载入挑战</text><text class="daily-desc">{{loadError}}</text><text class="retry-link" bindtap="loadPage">重新加载 →</text></view>
     <view wx:elif="{{!loading}}" class="daily-empty"><text class="daily-empty-title">下一道好题，正在准备中</text><text class="daily-desc">先去看看同学们最近在讨论什么。</text></view>

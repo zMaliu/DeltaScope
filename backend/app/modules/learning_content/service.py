@@ -1,4 +1,4 @@
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from app.core.database import Database
 from app.modules.learning_content import repository as repo
@@ -35,3 +35,7 @@ class LearningContentService:
             "后续由学情数据推荐下一站。",
         ]
         return {"nodes": nodes, "rules": rules}
+
+    def get_knowledge_node(self, knowledge_point_id: int) -> Optional[Dict[str, Any]]:
+        with self._db.connection() as conn:
+            return repo.get_knowledge_node(conn, knowledge_point_id)

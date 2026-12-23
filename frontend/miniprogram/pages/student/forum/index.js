@@ -60,6 +60,9 @@ Page({
   compose() {
     wx.navigateTo({ url: ROUTES.STUDENT_COMPOSE });
   },
+  openCards() {
+    wx.navigateTo({ url: ROUTES.STUDENT_CARDS });
+  },
   openCard(e) {
     const card = (this._posts || []).find((post) => post.id === e.currentTarget.dataset.id);
     if (card) openCard(card);

@@ -44,28 +44,32 @@ pages → core/page-guard（角色守卫） · presenters（展示模型） · u
 | service | 后端接口 | 主要页面 |
 |---|---|---|
 | `identity-access.js` | 注册/登录/角色/资料/管理员：`/api/identity-access/*` | `auth/login`、`auth/register`、`user/profile`、`user/info`、`admin/permission` |
-| `weekly-practice.js` | 学生：当前题/提交/结果；教师：发布/待批改/详情/批改：`/api/weekly-practice/*` | `student/{hall,submit}`、`teacher/{list,detail,publish}` |
-| `knowledge-commons.js` | `GET/POST /api/knowledge-commons/forum*` | `student/{forum,compose,note}` |
+| `weekly-practice.js` | 学生：当前题/文字或图片提交/结果/开放期提示/提交后 AI 复盘；教师：发布/待批改/详情/批改 | `student/{hall,submit,review}`、`teacher/{list,detail,publish}` |
+| `knowledge-commons.js` | 帖子/回复、AI 整理、知识卡读取/编辑/确认/退回、公共/个人知识卡库 | `student/{forum,compose,note,card,cards}` |
 | `learning-content.js` | `GET /api/learning-content/resources*`、`/knowledge-graph` | `student/{resources,graph,note}` |
-| `learning-archive.js` | `GET /api/learning-archive/dashboard`、`/api/learning-archive/ranking` | `student/{learning,ranking}`、`student/hall`、`user/info` |
+| `learning-archive.js` | 看板/排行、个人错题列表与确认/纠正 | `student/{learning,ranking}`、`student/hall`、`user/info` |
 | `media-upload.js` | `POST /api/media-upload/upload`（`wx.uploadFile`） | `student/submit`、`teacher/publish` |
-| `supermath-ai.js` | `GET/PUT/DELETE /api/supermath-ai/provider`、`POST /provider/test`、`POST /api/supermath-ai/chat` | `user/ai-settings`（AI 服务配置）；规划：首页/三场景 AI 任务对话 |
-| `interactive-study.js` | `POST/GET /api/interactive-study/sessions*`（接口骨架 501，暂未接入页面） | 规划：交互研习会话页 |
+| `supermath-ai.js` | Provider 配置/测试、Chat、`GET /overview` | `user/ai-settings`、`student/supermath`（AI 中枢）、`student/hall` |
+| `interactive-study.js` | 会话创建/历史/详情、步骤提交、开场重试、结束总结 | `student/study`、`student/supermath`、`student/learning` |
 
 服务文件与后端模块/产品模块 slug 一一对应：`identity-access`、`weekly-practice`、`knowledge-commons`、`learning-content`、`learning-archive`、`media-upload`、`supermath-ai`、`interactive-study`。
 
-### 页面地图（`app.json` 注册 18 页；路由常量在 `core/constants.js::ROUTES`）
+### 页面地图（`app.json` 注册 23 页；路由常量在 `core/constants.js::ROUTES`）
 
 | 目录 | 角色 | 职责 |
 |---|---|---|
 | `pages/auth/login/`、`register/` | 公开 | 登录（已登录按角色落地）、学生注册并激活会话 |
 | `pages/user/profile/`、`info/`、`ai-settings/` | 学生/教师/管理员 | 资料完善/编辑；我的 Tab（资料、统计、教师认证、退出、AI 服务配置入口）；AI 服务配置页（我的 API/官方 API 双通道，Key 加密不回显，保存/清除/测试） |
 | `pages/admin/permission/` | 管理员 | 用户搜索、授予/撤销教师角色 |
-| `pages/student/hall/` | 学生 | 发现 Tab：当前周题、倒计时、作答状态、帖子/资源信息流、统计入口 |
-| `pages/student/submit/` | 学生 | 选择/压缩/上传作答图片并提交当前题 |
+| `pages/student/hall/` | 学生 | 发现 Tab：SuperMath AI 入口、当前周题、倒计时、作答状态、帖子/资源信息流、统计入口 |
+| `pages/student/submit/` | 学生 | 填写作答步骤（可选图片），提交前获取 AI 引导提示，提交后进入复盘 |
+| `pages/student/review/` | 学生 | 教师反馈、AI 逐步骤复盘、错因归档结果与交互研习入口 |
+| `pages/student/supermath/` | 学生 | SuperMath AI 中枢：驱动状态、三场景入口、错题记忆、最近研习、公共知识卡 |
+| `pages/student/study/` | 学生 | 交互研习三阶段会话、真实证据、分级提示、完整讲解门槛、总结推荐与历史 |
+| `pages/student/card/`、`cards/` | 学生 | 知识卡草稿编辑/作者确认/退回/版本来源；公共与个人知识卡库 |
 | `pages/student/ranking/` | 登录可见 | 排行榜与本人教师评语弹窗 |
-| `pages/student/forum/`、`compose/`、`note/` | 学生 | 社区 Tab：频道/搜索/瀑布流；发帖（含草稿）；帖子/资源详情 |
-| `pages/student/learning/`、`resources/`、`graph/` | 学生 | 学习 Tab：学情看板；资源列表/筛选/搜索；知识目录 |
+| `pages/student/forum/`、`compose/`、`note/` | 学生 | 社区 Tab：频道/搜索/瀑布流；发帖（含草稿）；帖子详情含回复、AI 整理入口与知识卡状态 |
+| `pages/student/learning/`、`resources/`、`graph/` | 学生 | 学习 Tab：学情看板、SuperMath AI 中枢入口、个人错题记忆与确认/研习入口；资源列表；知识目录 |
 | `pages/teacher/list/`、`detail/`、`publish/` | 教师 | 待批改列表；答卷详情与评分/评语；发布周题（标题/正文由前端占位） |
 
 ## 3. 导入、联调与测试

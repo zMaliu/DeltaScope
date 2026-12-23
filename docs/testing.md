@@ -28,7 +28,7 @@ npm run test:frontend
 npm run check:docs
 ```
 
-> 本地 Python 3.9 与容器 Python 3.11 均受支持；CI 使用 3.11。当前基线：无数据库时后端 54 passed + 2 integration skipped（含 AI Provider/加密/URL 安全/Chat 契约、交互研习 501 骨架），启用真实 MySQL 8 后集成测试由 CI 执行（含 0003 迁移与 AI 配置流程）；前端 13 passed。
+> 本地 Python 3.9 与容器 Python 3.11 均受支持；CI 使用 3.11。当前基线：无数据库时后端 **61 passed + 2 integration skipped**（含 AI Provider/加密/URL 安全/可信主机、JSON 编排/成功与失败审计、周题提示边界与复盘归档、更新后的交互研习/Overview 契约），启用真实 MySQL 8 后集成测试由 CI 执行（含 0004 迁移）；前端 **13 passed**（含新增 AI 服务契约）。另以真实 DeepSeek 经微信开发者工具 CLI + `miniprogram-automator` 完成登录、AI 中枢、周题提示/复盘、论坛回复/知识卡确认发布、错题确认、交互研习三阶段与总结的端到端测试，详见 [AI 联动实现说明](supermath-ai-integration.md)。
 
 ## 3. CI 流水线（.github/workflows/ci.yml）
 

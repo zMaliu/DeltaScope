@@ -32,13 +32,13 @@ backend/
 │   ├── core/README.md           # 技术基座（config/database/errors/http/auth/clock/security）
 │   └── modules/README.md        # 8 个产品模块索引、规则、新增模块检查表
 │       ├── identity_access/ weekly_practice/ knowledge_commons/ learning_content/ learning_archive/ media_upload/
-│       ├── supermath_ai/       # AI API 驱动入口已实现（Provider 配置/加密/Chat/测试）；编排等目标待开发
-│       └── interactive_study/   # 目标模块接口骨架（认证/校验后返回 501，业务未实现）
+│       ├── supermath_ai/       # Provider 双通道、结构化任务编排、审计、学习中枢总览
+│       └── interactive_study/   # 三阶段交互研习、个人错题/知识卡检索、总结推荐
 ├── migrations/README.md         # Alembic env、versions（schema 唯一来源）
 └── tests/README.md              # 单元/契约/架构/MySQL 集成测试
 ```
 
-业务模块固定分层：`router.py`（HTTP/鉴权/DTO）→ `schemas.py`（Pydantic 请求/响应）→ `service.py`（业务规则/事务/跨模块调用）→ `repository.py`（参数化 SQL，只接收 `conn`）；跨模块读取另提供 `public.py` Protocol，`weekly_practice` 另有 `models.py`。`supermath_ai` 已实现用户/官方双通道 AI Provider 配置、API Key 加密存储、连接测试与 OpenAI 兼容 Chat 调用（含 `client.py`、`crypto.py`、`repository.py`）；`interactive_study` 仍只有 `router.py / schemas.py / service.py / README.md` 接口骨架，Service 抛 `NotImplementedError`，全局处理器返回 501。模块细节看各自 README。
+业务模块固定分层：`router.py`（HTTP/鉴权/DTO）→ `schemas.py`（Pydantic 请求/响应）→ `service.py`（业务规则/事务/跨模块调用）→ `repository.py`（参数化 SQL，只接收 `conn`）；跨模块读取另提供 `public.py` Protocol，`weekly_practice` 另有 `models.py`。`supermath_ai` 实现用户/官方双通道、API Key 加密、连接测试、Chat、JSON 任务编排/解析/审计与中枢总览（`public.py` 供场景调用）；`weekly_practice` / `knowledge_commons` / `interactive_study` 已接入 AI 并通过公开 Protocol 与 `learning_archive` 错题库协作；`interactive_study` 拥有 `repository.py` 与真实会话/步骤持久化。Lean 与 OCR 尚未实现。模块细节看各自 README。
 
 ## 4. 架构规则
 
@@ -48,7 +48,7 @@ backend/
      → repository(conn, SQL) → MySQL
 ```
 
-- **依赖方向无环**：`knowledge_commons → learning_archive → weekly_practice / identity_access`；`learning_content`、`media_upload` 只依赖 core；`supermath_ai`、`interactive_study` 为无运行时依赖的骨架；`core` 不导入任何 `app.modules`。
+- **依赖方向无环**：`interactive_study` 通过 public Protocol 依赖 `supermath_ai / learning_archive / learning_content / weekly_practice / knowledge_commons`；`knowledge_commons → learning_archive + supermath_ai`；`weekly_practice` 在组合根注入 AI/档案适配器；`supermath_ai / learning_archive` 不反向导入场景实现；`core` 不导入任何 `app.modules`。
 - **跨模块只允许导入 `app.modules.<other>.public`**；不能导入其他模块的 service/repository/router/schemas/models；`backend/tests/test_architecture.py` 做 AST 导入守护。
 - **事务边界在 Service**：写用例 `with self._db.transaction() as conn:`，同一事务内所有 repository 复用同一 `conn`；只读用 `connection()`；Repository 不 commit/rollback、不访问 Flask `g/request`。
 - **数据所有权**：每张表只有一个写入方；派生总分 `student_scores` 由 `weekly_practice` 独占维护；跨模块共同写入（如 knowledge_commons 发帖 + learning_archive 事件）共享调用方 `conn`。
@@ -60,19 +60,19 @@ backend/
 | 模块 | 职责 | 拥有的数据 | 对外 HTTP | 文档 |
 |---|---|---|---|---|
 | `identity_access` | 注册/登录/角色/资料/管理员 bootstrap | `users` | `/api/identity-access`（auth/profile/admin） | [README](app/modules/identity_access/README.md) |
-| `weekly_practice` | 周题发布、提交、批改/重批、总分投影 | `questions`、`submissions`、`student_scores` | `/api/weekly-practice/student`、`/api/weekly-practice/teacher` | [README](app/modules/weekly_practice/README.md) |
-| `knowledge_commons` | 论坛四频道列表/详情/发帖 | `forum_posts` | `/api/knowledge-commons` | [README](app/modules/knowledge_commons/README.md) |
+| `weekly_practice` | 周题发布、文字/图片提交、批改/重批、总分投影、开放期 AI 提示、提交后 AI 复盘与错因归档 | `questions`、`submissions`、`student_scores` | `/api/weekly-practice/student`、`/api/weekly-practice/teacher` | [README](app/modules/weekly_practice/README.md) |
+| `knowledge_commons` | 论坛四频道列表/详情/发帖、回复、AI 知识卡草稿、作者编辑/确认/退回、公共知识卡检索 | `forum_posts`、`forum_replies`、`knowledge_cards`、`knowledge_card_revisions` | `/api/knowledge-commons` | [README](app/modules/knowledge_commons/README.md) |
 | `learning_content` | 学习资源、知识图谱 | `learning_resources`、`knowledge_nodes` | `/api/learning-content` | [README](app/modules/learning_content/README.md) |
-| `learning_archive` | 学习事件、学情看板、排行榜读模型 | `learning_events` | `/api/learning-archive` | [README](app/modules/learning_archive/README.md) |
+| `learning_archive` | 学习事件、学情看板、排行榜、个人错题库聚合/确认/检索 | `learning_events`、`learning_mistakes` | `/api/learning-archive` | [README](app/modules/learning_archive/README.md) |
 | `media_upload` | 图片上传与静态访问 | `UPLOADS_DIR` 文件 | `/api/media-upload`、`/uploads/*` | [README](app/modules/media_upload/README.md) |
-| `supermath_ai` | **已实现** AI Provider 配置（用户 API 优先/官方 API 兜底、Key 加密/掩码）、连接测试、OpenAI 兼容 Chat；编排/OCR/RAG/Lean/验证状态/记忆回写为目标 | `user_ai_settings` | `/api/supermath-ai`（`/provider*`、`/chat`） | [README](app/modules/supermath_ai/README.md) |
-| `interactive_study` | **接口骨架（501）**：目标三阶段研习会话/步骤 | 目标表未建 | `/api/interactive-study` | [README](app/modules/interactive_study/README.md) |
+| `supermath_ai` | Provider 配置（用户优先/官方兜底、Key 加密/掩码）、连接测试、Chat、结构化任务编排/JSON 校验/审计、中枢总览；OCR/Lean 未实现 | `user_ai_settings`、`ai_tasks` | `/api/supermath-ai`（`/provider*`、`/chat`、`/overview`） | [README](app/modules/supermath_ai/README.md) |
+| `interactive_study` | 三阶段交互研习、分级提示与完整讲解门槛、个人错题/已发布知识卡检索、完成总结/中止记录 | `study_sessions`、`study_steps` | `/api/interactive-study` | [README](app/modules/interactive_study/README.md) |
 
-公共 Protocol：`identity_access.list_student_basics()`；`weekly_practice` 提供提交统计、周批改汇总、总分映射；`learning_archive.record_activity(..., conn=None)`。详见 [模块索引](app/modules/README.md)。
+公共 Protocol：`identity_access.list_student_basics()`；`weekly_practice` 提供提交统计、周批改汇总、总分映射与题目读取；`learning_archive` 提供事件写入与错题归档/确认/检索；`knowledge_commons` 提供已发布知识卡检索；`supermath_ai.run_task/get_latest_task` 供场景任务编排。详见 [模块索引](app/modules/README.md) 与 [AI 联动实现说明](../docs/supermath-ai-integration.md)。
 
 ## 6. 配置与扩展
 
-- 配置只在 `app/core/config.py::Settings.from_env()` 读取并冻结；完整环境变量表见 [开发规范](../docs/development-guide.md#12-环境变量) 与 [.env.example](.env.example)。核心：`APP_ENV`、`FLASK_RUN_HOST/PORT/DEBUG`、`DB_*`、`TOKEN_SECRET/TOKEN_EXPIRES_IN`、`ADMIN_*`、`TEACHER_AUTH_CODE`、`MAX_CONTENT_LENGTH/MAX_UPLOAD_MB/ALLOWED_UPLOAD_EXTENSIONS/UPLOADS_DIR`；AI 驱动：`AI_OFFICIAL_BASE_URL/AI_OFFICIAL_API_KEY/AI_OFFICIAL_MODEL/AI_REQUEST_TIMEOUT/AI_ALLOW_PRIVATE_BASE_URL/AI_SETTINGS_SECRET`。生产强校验 DB 密码非空且非 root、`TOKEN_SECRET` ≥32 字符、管理员/教师认证配置齐全、debug 关闭。
+- 配置只在 `app/core/config.py::Settings.from_env()` 读取并冻结；完整环境变量表见 [开发规范](../docs/development-guide.md#12-环境变量) 与 [.env.example](.env.example)。核心：`APP_ENV`、`FLASK_RUN_HOST/PORT/DEBUG`、`DB_*`、`TOKEN_SECRET/TOKEN_EXPIRES_IN`、`ADMIN_*`、`TEACHER_AUTH_CODE`、`MAX_CONTENT_LENGTH/MAX_UPLOAD_MB/ALLOWED_UPLOAD_EXTENSIONS/UPLOADS_DIR`；AI 驱动：`AI_OFFICIAL_BASE_URL/AI_OFFICIAL_API_KEY/AI_OFFICIAL_MODEL/AI_REQUEST_TIMEOUT/AI_ALLOW_PRIVATE_BASE_URL/AI_TRUSTED_HOSTS/AI_SETTINGS_SECRET`；真实 Key 仅放本地 `backend/.env`（已忽略）。生产强校验 DB 密码非空且非 root、`TOKEN_SECRET` ≥32 字符、管理员/教师认证配置齐全、debug 关闭。
 - 既有模块新增用例：`schemas.py`（DTO）→ `repository.py`（conn SQL）→ `service.py`（规则/事务）→ `router.py`（鉴权/校验/包装）→ 补单元/契约/集成测试与模块 README/接口契约/产品条款。
 - 新增业务模块：建 `app/modules/<name>/`（router/schemas/service/repository/README + 按需 public/models）→ 在 `container.py` 装配并注册蓝图 → 新增 Alembic revision（见 [database/README.md](../database/README.md)）→ 更新 [模块索引](app/modules/README.md)、架构/接口/产品文档与测试。
 - 不预留未使用接口；新外部依赖放 core 或模块适配层，经 Container 注入。

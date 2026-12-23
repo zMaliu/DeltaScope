@@ -48,8 +48,8 @@ def get_current_active_question(conn: Any, now: datetime) -> Optional[Dict[str, 
 def insert_submission(conn: Any, submission: SubmissionModel) -> int:
     sql = """
     INSERT INTO submissions
-    (question_id, student_id, answer_image_urls, submit_time, score, teacher_comment, status)
-    VALUES (%s, %s, %s, %s, %s, %s, %s)
+    (question_id, student_id, answer_image_urls, answer_text, submit_time, score, teacher_comment, status)
+    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
     """
     with conn.cursor() as cursor:
         cursor.execute(
@@ -58,6 +58,7 @@ def insert_submission(conn: Any, submission: SubmissionModel) -> int:
                 submission.question_id,
                 submission.student_id,
                 json.dumps(submission.answer_image_urls, ensure_ascii=False),
+                submission.answer_text,
                 submission.submit_time,
                 submission.score,
                 submission.teacher_comment,
@@ -76,7 +77,7 @@ def _decode_submission(row: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]
 
 def find_submission_by_student(conn: Any, question_id: int, student_id: int) -> Optional[Dict[str, Any]]:
     sql = """
-    SELECT id, question_id, student_id, answer_image_urls, submit_time, score, teacher_comment, status
+    SELECT id, question_id, student_id, answer_image_urls, answer_text, submit_time, score, teacher_comment, status
     FROM submissions
     WHERE question_id = %s AND student_id = %s
     LIMIT 1
@@ -90,7 +91,7 @@ def get_submissions_by_question(
     conn: Any, question_id: int, status: Optional[str] = None
 ) -> List[Dict[str, Any]]:
     sql = """
-    SELECT id, question_id, student_id, answer_image_urls, submit_time, score, teacher_comment, status
+    SELECT id, question_id, student_id, answer_image_urls, answer_text, submit_time, score, teacher_comment, status
     FROM submissions
     WHERE question_id = %s
     """
@@ -123,7 +124,7 @@ def get_submission_with_question(conn: Any, submission_id: int) -> Optional[Dict
 
 def get_submission_by_id(conn: Any, submission_id: int) -> Optional[Dict[str, Any]]:
     sql = """
-    SELECT id, question_id, student_id, answer_image_urls, submit_time, score, teacher_comment, status
+    SELECT id, question_id, student_id, answer_image_urls, answer_text, submit_time, score, teacher_comment, status
     FROM submissions
     WHERE id = %s
     LIMIT 1
@@ -204,3 +205,36 @@ def get_score_totals(conn: Any) -> List[Dict[str, Any]]:
         cursor.execute("SELECT user_id, total_score FROM student_scores")
         rows: List[Dict[str, Any]] = cursor.fetchall()
         return rows
+
+
+def get_question_by_id(conn: Any, question_id: int) -> Optional[Dict[str, Any]]:
+    sql = """
+    SELECT id, teacher_id, title, content, image_urls, max_score, deadline, status
+    FROM questions WHERE id = %s LIMIT 1
+    """
+    with conn.cursor() as cursor:
+        cursor.execute(sql, (question_id,))
+        row = cursor.fetchone()
+    if row:
+        row["image_urls"] = json.loads(row["image_urls"] or "[]")
+    return row
+
+
+def get_student_submission_with_question(
+    conn: Any, submission_id: int, student_id: int
+) -> Optional[Dict[str, Any]]:
+    sql = """
+    SELECT s.id, s.question_id, s.student_id, s.answer_image_urls, s.answer_text, s.submit_time,
+           s.score, s.teacher_comment, s.status, q.title AS question_title, q.content AS question_content,
+           q.max_score AS question_max_score
+    FROM submissions s JOIN questions q ON q.id = s.question_id
+    WHERE s.id = %s AND s.student_id = %s LIMIT 1
+    """
+    with conn.cursor() as cursor:
+        cursor.execute(sql, (submission_id, student_id))
+        row = cursor.fetchone()
+    if not row:
+        return None
+    row["answer_image_urls"] = json.loads(row["answer_image_urls"] or "[]")
+    row["answer_text"] = row.get("answer_text") or ""
+    return row

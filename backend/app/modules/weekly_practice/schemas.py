@@ -1,8 +1,8 @@
 from datetime import datetime
 from decimal import Decimal
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel, Field, root_validator, validator
 
 
 class QuestionCreateRequest(BaseModel):
@@ -22,14 +22,22 @@ class QuestionCreateRequest(BaseModel):
 
 class AnswerSubmitRequest(BaseModel):
     question_id: int = Field(gt=0)
-    image_urls: List[str] = Field(min_items=1, max_items=9)
+    image_urls: List[str] = Field(default_factory=list, max_items=9)
+    answer_text: str = Field(default="", max_length=10000)
 
     @validator("image_urls")
     def validate_answer_urls(cls, value: List[str]) -> List[str]:
-        cleaned = [item.strip() for item in value if item and item.strip()]
-        if not cleaned:
-            raise ValueError("image_urls 不能为空")
-        return cleaned
+        return [item.strip() for item in value if item and item.strip()]
+
+    @validator("answer_text")
+    def strip_answer_text(cls, value: str) -> str:
+        return (value or "").strip()
+
+    @root_validator
+    def require_answer_carrier(cls, values):
+        if not (values.get("image_urls") or values.get("answer_text")):
+            raise ValueError("请填写作答步骤或上传作答图片")
+        return values
 
 
 class GradeSubmitRequest(BaseModel):
@@ -54,6 +62,7 @@ class SubmissionResponse(BaseModel):
     question_id: int
     student_id: int
     answer_image_urls: List[str]
+    answer_text: str = ""
     submit_time: datetime
     score: Optional[Decimal] = None
     teacher_comment: Optional[str] = None
@@ -71,3 +80,30 @@ class SubmissionCreatedResponse(BaseModel):
 class GradeResultResponse(BaseModel):
     submission_id: int
     score: str
+
+
+class WeeklyHintRequest(BaseModel):
+    question_id: int = Field(gt=0)
+    current_step: str = Field(default="", max_length=8000)
+
+
+class WeeklyHintResponse(BaseModel):
+    question_id: int
+    title: str
+    hint: str
+    next_question: str
+    verification_status: str = "AI_GENERATED"
+    provider_source: str
+    model: str
+    task_id: int
+    evidence: List[Dict[str, Any]] = Field(default_factory=list)
+
+
+class WeeklyReviewResponse(BaseModel):
+    submission_id: int
+    question_id: int
+    question_title: str
+    submission: SubmissionResponse
+    review: Optional[Dict[str, Any]] = None
+    task: Optional[Dict[str, Any]] = None
+    mistakes: List[Dict[str, Any]] = Field(default_factory=list)

@@ -152,18 +152,17 @@ Page({
     if (card) openCard(card);
   },
   goSubmit() {
-    if (this.data.status === "graded") {
-      const result = this.data.result || {};
-      wx.showModal({
-        title: `本次得分 ${result.score == null ? "—" : result.score}`,
-        content: result.teacher_comment || "老师已完成批改，继续保持思考。",
-        showCancel: false
-      });
+    const result = this.data.result || {};
+    if (result.id) {
+      wx.navigateTo({ url: ROUTES.STUDENT_REVIEW + "?id=" + result.id });
       return;
     }
-    if (this.data.question && !this.data.expired && this.data.status !== "submitted") {
-      wx.navigateTo({ url: `${ROUTES.STUDENT_SUBMIT}?questionId=${this.data.question.id}` });
+    if (this.data.question && !this.data.expired) {
+      wx.navigateTo({ url: ROUTES.STUDENT_SUBMIT + "?questionId=" + this.data.question.id });
     }
+  },
+  goSupermath() {
+    wx.navigateTo({ url: ROUTES.STUDENT_SUPERMATH });
   },
   goRanking() {
     wx.navigateTo({ url: ROUTES.STUDENT_RANKING });

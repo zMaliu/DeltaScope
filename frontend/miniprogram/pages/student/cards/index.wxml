@@ -1,0 +1,20 @@
+<view class="page-shell cards-page">
+  <view class="cards-head"><view><text class="cards-kicker">KNOWLEDGE CARDS</text><text class="cards-title">把讨论，沉淀成可复用的理解</text><text class="cards-sub">公共库只展示作者确认发布的知识卡；AI 整理草稿仅在“我的知识卡”中可见。</text></view><view class="hub-link" bindtap="goHub">AI 中枢</view></view>
+  <view class="scope-tabs"><text class="scope-tab {{scope === 'public' ? 'active' : ''}}" bindtap="switchScope" data-scope="public">公共知识库</text><text class="scope-tab {{scope === 'mine' ? 'active' : ''}}" bindtap="switchScope" data-scope="mine">我的知识卡</text></view>
+  <view class="search-bar"><view class="search-mark"></view><input class="search-input" placeholder="搜索标题、知识点或标签" confirm-type="search" value="{{keyword}}" bindinput="onSearchInput" bindconfirm="onSearchConfirm" /><text wx:if="{{keyword}}" class="search-clear" bindtap="clearSearch">×</text></view>
+  <view wx:if="{{loading}}" class="loading-state">正在翻找知识卡…</view>
+  <view wx:elif="{{error}}" class="error-card"><text>{{error}}</text><button class="quiet-button" bindtap="loadCards">重新加载</button></view>
+  <block wx:else>
+    <view wx:if="{{!cards.length}}" class="empty-card">
+      <text class="empty-orbit">▤</text><text class="empty-title">{{scope === "public" ? "公共知识库还在等待第一张知识卡" : "你还没有知识卡草稿"}}</text>
+      <text class="empty-copy">{{scope === "public" ? "到智库共研发布问题或解法，邀请同学回复后，由原作者让 SuperMath AI 整理草稿并确认发布。" : "在智库共研打开自己发布的帖子，点击“AI 整理为知识卡”即可生成待确认草稿。"}}</text>
+      <button class="quiet-button" bindtap="goForum">去智库共研 →</button>
+    </view>
+    <view wx:for="{{cards}}" wx:key="id" class="knowledge-item {{item.status}}" bindtap="openCard" data-id="{{item.id}}" role="button">
+      <view class="item-top"><text class="item-status {{item.status}}">{{item.statusLabel}}</text><text class="item-version">v{{item.version}} · {{item.verificationLabel}}</text></view>
+      <text class="item-title">{{item.title}}</text><text class="item-summary">{{item.summary}}</text>
+      <view class="item-tags"><text wx:if="{{item.knowledge_point}}" class="item-tag kp">{{item.knowledge_point}}</text><text wx:if="{{item.course}}" class="item-tag">{{item.course}}</text></view>
+      <view class="item-foot"><view class="item-author"><view class="tiny-avatar">{{item.initial}}</view><text>{{item.author_name || "同学"}}</text><text class="dot">·</text><text>{{item.updatedText}}</text></view><text class="read-link">阅读 ›</text></view>
+    </view>
+  </block>
+</view>

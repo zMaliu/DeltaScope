@@ -1,0 +1,29 @@
+<view class="page-shell review-page">
+  <view class="review-head"><text class="review-kicker">SUPERMATH AI · 周题精练</text><text class="review-title">答题复盘</text><text class="review-sub">开放期先引导思考，提交后再逐步骤复盘并沉淀错因。</text></view>
+  <view wx:if="{{loading}}" class="loading-state">正在打开你的作答…</view>
+  <view wx:elif="{{error && !data}}" class="error-card"><text>{{error}}</text><button class="quiet-button" bindtap="retry">重新加载</button></view>
+  <block wx:elif="{{data}}">
+    <view class="result-card {{data.submission.status}}"><view class="result-top"><text class="result-label">教师反馈</text><text class="result-status">{{statusLabel}}</text></view><view class="result-main"><text class="result-score">{{scoreText}}</text><text class="result-comment">{{data.submission.teacher_comment || (data.submission.status === "graded" ? "老师已完成批改。" : "教师评分不替代 AI 复盘，批改后回来可重新生成以结合评语。")}}</text></view></view>
+    <view class="question-card"><text class="question-kicker">题目</text><text class="question-title">{{data.question_title}}</text><view wx:if="{{hasAnswer}}" class="answer-block"><text class="answer-label">我提交的文字步骤</text><text class="answer-text" user-select>{{answerText}}</text></view><view wx:else class="answer-empty"><text>本次仅含图片作答。当前未接入 OCR，AI 无法复盘具体步骤，请以教师反馈为准。</text></view></view>
+    <view wx:if="{{error}}" class="error-card"><text>{{error}}</text></view>
+    <view wx:if="{{!review}}" class="generate-card">
+      <text class="generate-title">让 SuperMath AI 帮你看清这一步</text><text class="generate-copy">{{hasAnswer ? "AI 会对照题目逐步骤指出做得好的地方、可能的缺口与可复练的错因；结果仅作候选复盘，不替代教师评分。" : "需要补充文字步骤后才能生成 AI 复盘。"}}</text>
+      <button wx:if="{{hasAnswer}}" class="btn-primary" loading="{{generating}}" disabled="{{generating}}" bindtap="generateReview">生成 AI 复盘</button>
+      <button wx:else class="ghost-btn" bindtap="goLearning">先去查看错题档案</button>
+    </view>
+    <block wx:else>
+      <view class="ai-card">
+        <view class="ai-card-head"><view><text class="ai-card-title">AI 复盘</text><text class="ai-card-sub">{{task.model || "AI"}} · {{task.provider_source === "user" ? "我的 API" : "官方 API"}} · {{task.latency_ms}} ms</text></view><text class="ai-badge">AI 生成 · 未验证</text></view>
+        <text class="ai-summary" user-select>{{review.summary}}</text>
+        <view wx:if="{{review.raw_fallback}}" class="raw-fallback"><text user-select>{{review.raw_fallback}}</text></view>
+      </view>
+      <view wx:if="{{steps.length}}" class="step-card"><text class="block-title">逐步骤反馈</text><view wx:for="{{steps}}" wx:key="index" class="review-step"><view class="step-head"><text class="step-index">0{{item.index}}</text><text class="step-assessment {{item.assessment}}">{{item.assessmentLabel}}</text></view><text class="step-text">{{item.step}}</text><text class="step-comment">{{item.comment}}</text></view></view>
+      <view class="focus-card"><view class="focus-head"><text class="block-title">已沉淀到个人错题库</text><text class="focus-meta">{{mistakes.length}} 条</text></view>
+        <view wx:if="{{!mistakes.length}}" class="focus-empty"><text>本次 AI 没有识别出明确错因，或错误尚不确定。可以结合教师评语再核对。</text></view>
+        <view wx:for="{{mistakes}}" wx:key="id" class="focus-item"><view class="focus-top"><text class="focus-tag">{{item.error_tag}}</text><text class="focus-badge">{{item.statusLabel}} · {{item.confidenceLabel}}</text></view><text class="focus-kp">{{item.knowledge_point || "待归类"}} · 已出现 {{item.occurrence_count}} 次</text><text class="focus-detail">{{item.error_detail}}</text><view class="focus-actions"><text bindtap="goLearning" class="focus-link">查看错题档案</text><text wx:if="{{item.knowledge_point_id}}" class="focus-link strong" bindtap="goStudy" data-kp="{{item.knowledge_point_id}}">针对它开始交互研习 →</text></view></view>
+      </view>
+      <view class="next-card"><text class="block-title">下一步行动</text><text class="next-copy" user-select>{{review.next_step}}</text><button class="btn-primary" bindtap="goStudy">进入交互研习，把这一步做对 →</button></view>
+    </block>
+    <view class="bottom-links"><text bindtap="goHub">返回 AI 中枢</text><text bindtap="goHall">回到周题精练</text></view>
+  </block>
+</view>

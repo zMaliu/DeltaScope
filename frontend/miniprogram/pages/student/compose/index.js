@@ -66,7 +66,7 @@ Page({
     }
     this.setData({ publishing: true });
     try {
-      await knowledgeCommonsService.publishForumPost({
+      const res = await knowledgeCommonsService.publishForumPost({
         title: title.trim(),
         content: content.trim(),
         course: course.trim(),
@@ -75,7 +75,9 @@ Page({
       this._published = true;
       wx.removeStorageSync(this._draftKey);
       wx.showToast({ title: "发布成功", icon: "success" });
-      wx.switchTab({ url: ROUTES.STUDENT_FORUM });
+      const postId = res.data && res.data.post_id;
+      if (postId) wx.redirectTo({ url: ROUTES.STUDENT_NOTE + "?kind=post&id=" + postId });
+      else wx.switchTab({ url: ROUTES.STUDENT_FORUM });
     } catch (error) {
       wx.showToast({ title: error.message || "发布失败，请稍后重试", icon: "none" });
     } finally {

@@ -20,4 +20,8 @@ function chat(payload) {
   return request({ url: "/api/supermath-ai/chat", method: "POST", data: payload });
 }
 
-module.exports = { fetchProvider, saveProvider, deleteProvider, testProvider, chat };
+function fetchOverview() {
+  return request({ url: "/api/supermath-ai/overview" });
+}
+
+module.exports = { fetchProvider, saveProvider, deleteProvider, testProvider, chat, fetchOverview };

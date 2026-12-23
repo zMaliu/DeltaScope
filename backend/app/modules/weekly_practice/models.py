@@ -26,3 +26,4 @@ class SubmissionModel:
     score: Optional[Decimal]
     teacher_comment: Optional[str]
     status: str
+    answer_text: str = ""

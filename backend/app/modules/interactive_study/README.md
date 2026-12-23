@@ -1,39 +1,46 @@
-# interactive_study · 交互研习（接口骨架）
+# interactive_study · 交互研习
 
-> 产品对应：[交互研习模块详细设计](../../../../product/modules/interactive-study.md)
-> 状态：**仅接口与模块骨架，业务逻辑尚未实现**；调用接口返回 HTTP 501。
+> 产品对应：[交互研习模块详细设计](../../../../product/modules/interactive-study.md) · [AI 联动实现说明](../../../../docs/supermath-ai-integration.md)
+> 状态：三阶段引导、RAG 证据、提示分级、完成总结与历史已实现；**Lean 与图片 OCR 未实现**，AI 输出保持 `AI_GENERATED`。
 
-## 职责（目标）
+## 1. 职责
 
-围绕知识点/典型问题进行三阶段（理解问题→尝试求解→完成验证）引导对话：依据学生当前作答与个人错题库 RAG 追问/分级提示，必要时调用 Lean 局部检查，完成后回写学习档案并推荐再练；详见产品模块文档。
+- `InteractiveStudyService` 拥有 `study_sessions` 与 `study_steps`；按学生隔离。
+- 阶段：`understand → solve → verify`，`NEXT_PHASE` 只允许逐级推进；`advance` 不能跳过阶段或在 verify 调用。
+- 真实证据 `_gather_context`：`learning_archive.retrieve_mistakes(user_id, kp_id, name)` 仅取本人错题；`knowledge_commons.search_published_cards` 先按知识点、无结果再按课程检索已发布且作者确认知识卡。
+- 提示：L1 追问 → L2 概念提示 → L3 局部示范 → L4 完整讲解；服务端按历史最高层级 +1 并钳制；L4 仅 `attempts>=2` 或 `request_full_solution=true`。
+- 尝试：文字/公式内容必填；`incorrect/partial/stuck` 且模型给出错因时调用 `learning_archive.save_mistakes`，同错因聚合 `occurrence_count`。
+- 结束：仅 verify 且确认时调用 AI 总结并推荐知识卡/反复错点/下一步；其他情况记录 `aborted`，不标记完成。
 
-## 当前文件
+## 2. 文件
 
 | 文件 | 内容 |
 |---|---|
-| `router.py` | 蓝图 `interactive_study`，前缀 `/api/interactive-study`；仅学生可用，全部接口返回 501（`NotImplementedError` 全局处理器） |
-| `schemas.py` | 会话/步骤/结束 DTO 草案：`StudySessionCreateRequest/Response`、`StudyStepRequest/Response`、`StudySessionFinishRequest/FinishedResponse` |
-| `service.py` | `InteractiveStudyService`：`create_session/get_session/submit_step/finish_session` 占位方法 |
+| `router.py` | `/api/interactive-study`，全部 student：创建/列表/详情/步骤/开场重试/结束 |
+| `schemas.py` | 会话、步骤、结束请求/响应；`action=attempt|hint|advance` |
+| `service.py` | 组合根公开 Protocol 编排，AI 任务通过 `supermath_ai.run_task` 并记录证据 |
+| `repository.py` | 会话/消息 CRUD、尝试计数、最高提示层级、最近学生步骤 |
 
-## 接口骨架（未实现，返回 501）
+## 3. 接口
 
-| 方法 | 路径 | 认证 | 请求/响应草案 |
-|---|---|---|---|
-| POST | `/api/interactive-study/sessions` | student | `{knowledge_point_id, question_id?}` → `{session_id, phase:"understand"}` |
-| GET | `/api/interactive-study/sessions/<session_id>` | student | → `{session_id, knowledge_point_id, phase, status, steps[]}` |
-| POST | `/api/interactive-study/sessions/<session_id>/steps` | student | `{content?, image_urls?}`（二者至少一个非空）→ `{session_id, phase, feedback, verification_status, next_action}` |
-| POST | `/api/interactive-study/sessions/<session_id>/finish` | student | `{confirm:bool}` → `{session_id, status}` |
+| 方法 | 路径 | 请求 → 响应 `data` |
+|---|---|---|
+| POST | `/sessions` | `{knowledge_point_id, question_id?}` → `{session_id,phase,topic,opening}` |
+| GET | `/sessions` | 本人历史列表 |
+| GET | `/sessions/<id>` | `{session_id,knowledge_point_id,topic,course,phase,status,steps,summary,evidence,recommendations,attempts,can_request_full_solution,...}` |
+| POST | `/sessions/<id>/steps` | `{action,content?,image_urls?,request_full_solution?}` → `{session_id,phase,status,feedback,verification_status,next_action,hint_level,verdict,evidence,task_id,...,mistakes,attempts}` |
+| POST | `/sessions/<id>/opening/retry` | 重新生成缺失的 AI 开场 |
+| POST | `/sessions/<id>/finish` | `{confirm,aborted?}` → `{session_id,status,summary?,verification_status?,recommendations,task_id?,...}` |
 
-字段为模块边界草案，待 Q11/Q12/Q13 确认后冻结；当前不读写数据库、不调用 AI/Lean、不返回伪造的反馈或验证状态。
+## 4. 已知边界
 
-## 实现指引（后续迭代）
+- 仅支持文字/公式步骤，图片字段保留但非空且无文字时提示 OCR 未接入。
+- 不调用 Lean，`verification_status` 仅 `AI_GENERATED`；中止说明为系统提示，`verification_status=null`。
+- AI 失败时已写入的学生步骤/会话保留，可重试；未实现断点自动重放。
+- 外部模型不发送账号/手机号/真实姓名；检索仅本人错题与已发布知识卡。
 
-- 按 [interactive-study.md](../../../../product/modules/interactive-study.md) 三阶段/提示分级/RAG/Lean 局部检查/掌握证据规则落地；只通过 public Protocol 访问其他模块，不跨模块写表。
-- `verification_status` 必须使用总纲 4.4 状态集合；失败/不适用/未完成明确区分，禁止无范围“已验证”。
-- 完成会话回写学习档案；仅检索当前学生本人错题库与已发布公共知识卡；外部 AI 传输最小化/脱敏（Q14/Q15）。
-- 实现时补单元/HTTP 契约/集成测试，并在 `container.py` 注入真实依赖；移除 501 占位后更新本 README 与接口契约。
+## 5. 测试
 
-## 相关文档
-
-- [产品模块详细设计](../../../../product/modules/interactive-study.md) · [产品设计与业务规则](../../../../product/product-design.md) 第 4、5.3 节
-- [模块索引](../README.md) · [后端开发说明](../../../README.md) · [接口契约](../../../../docs/api-contract.md)
+- `backend/tests/test_http_contract.py`：路由鉴权、DTO、步骤/结束契约。
+- `backend/tests/test_ai_orchestration.py`：AI 任务 JSON 解析/审计与失败记录。
+- 微信开发者工具真实 DeepSeek 端到端：开场证据同时包含个人错题与公共知识卡、L1 提示、两次尝试、L4 显式完整讲解、逐级推进、verify 完成总结与中枢统计。

@@ -7,6 +7,7 @@ from app.core.http import ok, validated_json
 from app.modules.supermath_ai.schemas import (
     AiChatRequest,
     AiChatResponse,
+    AiOverviewResponse,
     AiProviderStatusResponse,
     AiProviderTestResponse,
     AiProviderUpdateRequest,
@@ -48,5 +49,10 @@ def create_blueprint(service: SuperMathAiService) -> Blueprint:
         payload = validated_json(AiChatRequest)
         data = service.chat(g.user_id, payload)
         return ok(AiChatResponse(**data).dict())
+
+    @bp.get("/overview")
+    @auth_required()
+    def overview() -> Any:
+        return ok(AiOverviewResponse(**service.overview(g.user_id)).dict())
 
     return bp

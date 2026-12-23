@@ -25,11 +25,22 @@ def create_blueprint(service: InteractiveStudyService) -> Blueprint:
         data = service.create_session(g.user_id, validated_json(StudySessionCreateRequest))
         return ok(StudySessionCreatedResponse(**data).dict())
 
+    @bp.get("/sessions")
+    @auth_required(role="student")
+    def list_sessions() -> Any:
+        return ok(service.list_sessions(g.user_id))
+
     @bp.get("/sessions/<int:session_id>")
     @auth_required(role="student")
     def get_session(session_id: int) -> Any:
         data = service.get_session(g.user_id, session_id)
         return ok(StudySessionResponse(**data).dict())
+
+    @bp.post("/sessions/<int:session_id>/opening/retry")
+    @auth_required(role="student")
+    def retry_opening(session_id: int) -> Any:
+        data = service.retry_opening(g.user_id, session_id)
+        return ok(StudySessionCreatedResponse(**data).dict())
 
     @bp.post("/sessions/<int:session_id>/steps")
     @auth_required(role="student")

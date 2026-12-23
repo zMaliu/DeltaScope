@@ -14,6 +14,13 @@
 .greeting-sub { display: block; margin-top: 9rpx; color: var(--color-muted); font-size: 23rpx; }
 .greeting-mark { color: #b4c2aa; font-size: 50rpx; font-weight: 300; transform: rotate(-12deg); margin-right: 18rpx; }
 .home-search { height: 76rpx; margin-bottom: 26rpx; border-radius: 22rpx; background: #eeeee5; border-color: transparent; }
+.supermath-entry { position: relative; overflow: hidden; display: flex; align-items: center; gap: 17rpx; padding: 26rpx 24rpx; margin-bottom: 22rpx; border-radius: 28rpx; color: #f5f1e5; background: linear-gradient(140deg, #2d5140 0%, #3d6a52 62%, #557c62 100%); box-shadow: 0 10rpx 26rpx rgba(44, 77, 59, .16); }
+.supermath-spark { width: 63rpx; height: 63rpx; display: flex; align-items: center; justify-content: center; flex-shrink: 0; border-radius: 21rpx; background: rgba(242, 234, 211, .15); color: #e6d6ad; font-size: 34rpx; }
+.supermath-copy { flex: 1; min-width: 0; }
+.supermath-kicker { display: block; color: #d6c69e; font-size: 19rpx; letter-spacing: 3rpx; }
+.supermath-title { display: block; margin-top: 6rpx; font-size: 26rpx; line-height: 1.55; font-weight: 680; color: #fbf8ee; }
+.supermath-sub { display: block; margin-top: 7rpx; color: #ccdbca; font-size: 21rpx; line-height: 1.55; }
+.supermath-arrow { flex-shrink: 0; color: #e3e7d2; font-size: 38rpx; }
 .search-placeholder { flex: 1; color: #939c91; font-size: 24rpx; }
 .search-shortcut { font-size: 20rpx; color: #6a8170; border-left: 1rpx solid #d8dfd1; padding-left: 18rpx; }
 .daily-card { position: relative; overflow: hidden; padding: 28rpx; border-radius: 30rpx; background: linear-gradient(140deg, #edf2e5 0%, #e3ecdf 100%); border: 1rpx solid #dfe7d8; }

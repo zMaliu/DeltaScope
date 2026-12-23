@@ -3,8 +3,13 @@ from typing import Any, Tuple
 from flask import Blueprint, g, request
 
 from app.core.auth import auth_required
-from app.core.http import ok
-from app.modules.learning_archive.schemas import DashboardResponse, RankingRow
+from app.core.http import ok, validated_json
+from app.modules.learning_archive.schemas import (
+    DashboardResponse,
+    MistakeCorrectionRequest,
+    MistakeResponse,
+    RankingRow,
+)
 from app.modules.learning_archive.service import LearningArchiveService
 
 
@@ -23,5 +28,19 @@ def create_blueprints(service: LearningArchiveService) -> Tuple[Blueprint, Bluep
     def learning_dashboard() -> Any:
         data = service.get_dashboard(g.user_id)
         return ok(DashboardResponse(**data).dict())
+
+    @student_bp.get("/mistakes")
+    @auth_required(role="student")
+    def list_mistakes() -> Any:
+        limit = max(1, min(int(request.args.get("limit", "50")), 100))
+        data = service.list_mistakes(g.user_id, limit=limit)
+        return ok([MistakeResponse(**item).dict() for item in data])
+
+    @student_bp.post("/mistakes/<int:mistake_id>/correct")
+    @auth_required(role="student")
+    def correct_mistake(mistake_id: int) -> Any:
+        payload = validated_json(MistakeCorrectionRequest)
+        data = service.correct_mistake(g.user_id, mistake_id, **payload)
+        return ok(MistakeResponse(**data).dict())
 
     return ranking_bp, student_bp

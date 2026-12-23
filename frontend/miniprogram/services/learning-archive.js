@@ -8,4 +8,16 @@ function fetchRanking(limit = 50) {
   return request({ url: `/api/learning-archive/ranking?limit=${limit}` });
 }
 
-module.exports = { fetchLearningDashboard, fetchRanking };
+function fetchMistakes(limit = 50) {
+  return request({ url: `/api/learning-archive/mistakes?limit=${limit}` });
+}
+
+function correctMistake(mistakeId, payload) {
+  return request({
+    url: `/api/learning-archive/mistakes/${mistakeId}/correct`,
+    method: "POST",
+    data: payload
+  });
+}
+
+module.exports = { fetchLearningDashboard, fetchRanking, fetchMistakes, correctMistake };

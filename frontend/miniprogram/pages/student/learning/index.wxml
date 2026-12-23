@@ -1,12 +1,23 @@
 <view class="page-shell with-nav learning-page">
   <view class="learning-header"><text class="learning-title">我的学习</text><text class="learning-sub">慢一点也没关系，思考一直在发生。</text></view>
-  <view class="learning-summary"><view class="summary-heading"><text>每一步，都有回响</text><text class="summary-decor">✦</text></view><view class="summary-stats"><view wx:for="{{stats}}" wx:key="label"><text class="stat-value">{{item.value}}</text><text class="stat-label">{{item.label}}</text></view></view><text class="summary-foot">来自你的真实作答、批改和社区记录</text></view>
-  <view class="learning-entry" bindtap="goWeekly" role="button"><view class="entry-icon">∑</view><view class="entry-copy"><text class="entry-title">每周一题</text><text class="entry-desc">用一道好题，打开新的思路</text></view><text class="entry-arrow">›</text></view>
+  <view class="learning-summary"><view class="summary-heading"><text>每一步，都有回响</text><text class="summary-decor">✦</text></view><view class="summary-stats"><view wx:for="{{stats}}" wx:key="label"><text class="stat-value">{{item.value}}</text><text class="stat-label">{{item.label}}</text></view></view><text class="summary-foot">来自你的真实作答、批改、社区与 AI 学习记录</text></view>
+  <view class="ai-entry" bindtap="goSupermath" role="button"><view class="ai-icon">✦</view><view class="entry-copy"><text class="entry-title">SuperMath AI 学习中枢</text><text class="entry-desc">查看反复错点、继续研习、发现知识卡</text></view><text class="ai-badge">AI 已联动 ›</text></view>
+  <view class="learning-entry" bindtap="goWeekly" role="button"><view class="entry-icon">∑</view><view class="entry-copy"><text class="entry-title">周题精练</text><text class="entry-desc">保留思路作答，提交后获得 AI 逐步骤复盘</text></view><text class="entry-arrow">›</text></view>
+  <view class="learning-entry" bindtap="goStudy" role="button"><view class="entry-icon gold">δ</view><view class="entry-copy"><text class="entry-title">交互研习</text><text class="entry-desc">理解问题 → 尝试求解 → 完成验证</text></view><text class="entry-arrow">›</text></view>
   <view class="learning-entry" bindtap="goResources" role="button"><view class="entry-icon lavender">▤</view><view class="entry-copy"><text class="entry-title">课程资料库</text><text class="entry-desc">章节笔记 · 题目解析 · 备考专题</text></view><text class="entry-arrow">›</text></view>
+  <view class="section-heading"><view><text class="section-title">SuperMath AI 错题记忆</text><text class="memory-sub">AI 归因先标为待确认；确认或纠正后用于个性化引导</text></view><text class="section-more" bindtap="goSupermath">AI 中枢 ›</text></view>
+  <view wx:if="{{mistakeError}}" class="error-card"><text>{{mistakeError}}</text><button class="quiet-button" bindtap="loadDashboard">重新加载</button></view>
+  <view wx:elif="{{!mistakes.length}}" class="memory-empty"><text class="empty-title">还没有归档的错题</text><text class="empty-copy">提交带文字步骤的周题并生成 AI 复盘，或完成交互研习中的尝试，错因会被整理到个人错题库。</text><button class="quiet-button" bindtap="goWeekly">去做本周周题 →</button></view>
+  <view wx:for="{{mistakes}}" wx:key="id" class="mistake-card">
+    <view class="mistake-top"><text class="mistake-tag">{{item.error_tag}}</text><text class="mistake-count">出现 {{item.occurrence_count}} 次</text></view>
+    <text class="mistake-meta">{{item.knowledge_point || "待归类"}} · {{item.sourceLabel}} · {{item.confidenceLabel}}</text>
+    <text class="mistake-title">{{item.title}}</text><text class="mistake-detail">{{item.error_detail}}</text>
+    <view class="mistake-foot"><text class="mistake-status {{item.confirmation_status}}">{{item.statusLabel}} · {{item.updatedText}}</text><view class="mistake-actions"><button wx:if="{{item.confirmation_status === 'pending'}}" class="mini-action confirm" loading="{{correctingId === item.id}}" disabled="{{correctingId > 0}}" bindtap="confirmMistake" data-id="{{item.id}}">确认这个错因</button><button class="mini-action" bindtap="goStudy" data-kp="{{item.knowledge_point_id || 0}}">去研习 →</button></view></view>
+  </view>
   <view class="section-heading"><text class="section-title">学习记录</text><text class="section-more">持续积累，慢慢生长</text></view>
   <view wx:if="{{loading}}" class="loading-state">正在整理你的学习记录…</view>
   <view wx:elif="{{loadError}}" class="error-card"><text>{{loadError}}</text><button class="quiet-button" bindtap="loadDashboard">重新加载</button></view>
   <view wx:else class="record-card"><view wx:for="{{dimensions}}" wx:key="label" class="record-row"><view class="record-top"><text>{{item.label}}</text><text class="record-value">{{item.value}}</text></view><view class="record-track"><view class="record-fill" style="width: {{item.percent}}%;"></view></view></view></view>
   <view class="section-heading"><text class="section-title">探索实验室</text><text class="section-more">让数学变得可见</text></view>
-  <view class="lab-grid"><view class="lab-tile" bindtap="goGraph" role="button"><image src="/assets/covers/orbit.png" class="lab-art" mode="aspectFill" /><text class="lab-symbol">∞</text><text class="lab-name">知识地图</text><text class="lab-caption">找到知识之间的连接 ›</text></view></view>
+  <view class="lab-grid"><view class="lab-tile" bindtap="goGraph" role="button"><image src="/assets/covers/orbit.png" class="lab-art" mode="aspectFill" /><text class="lab-symbol">∞</text><text class="lab-name">知识地图</text><text class="lab-caption">找到知识之间的连接 ›</text></view><view class="lab-tile card-tile" bindtap="goCards" role="button"><text class="lab-symbol">▤</text><text class="lab-name">知识卡库</text><text class="lab-caption">作者确认的可复用理解 ›</text></view></view>
 </view>

@@ -2,7 +2,7 @@
 
 > 路径：`backend/app/modules/weekly_practice/`
 > 产品对应：**周题精练**（产品 v2.0 三场景之一）
-> 当前状态：只实现 MVP（教师发布题目、学生图片提交、教师批改/重批、总分投影）；公式/步骤输入、AI OCR/错因归档、匿名共性错因、周末复盘流程等为【目标规则】，见 [产品设计与业务规则](../../../../product/product-design.md) 第 5.1 节。
+> 当前状态：已实现教师发布题目、学生文字/公式步骤或图片提交、教师批改/重批、总分投影，以及 **SuperMath AI 截止前提示、提交后复盘与错因归档**（见 [AI 联动实现说明](../../../../docs/supermath-ai-integration.md)）。图片 OCR、课程/教学班归属、匿名共性错因与教师复盘页未实现。
 
 ## 1. 职责
 
@@ -19,7 +19,7 @@
 | `router.py` | 导出两个蓝图：`weekly_practice_student`（前缀 `/api/weekly-practice/student`）与 `weekly_practice_teacher`（前缀 `/api/weekly-practice/teacher`） |
 | `schemas.py` | 请求：`QuestionCreateRequest`、`AnswerSubmitRequest`、`GradeSubmitRequest`；响应：`QuestionResponse`、`SubmissionResponse`、`QuestionCreatedResponse`、`SubmissionCreatedResponse`、`GradeResultResponse` |
 | `models.py` | 插入用 dataclass：`QuestionModel`、`SubmissionModel` |
-| `service.py` | `WeeklyPracticeService(db, now=system_clock)`：发布、当前题、提交、结果、待批改、详情、批改、统计与读模型查询 |
+| `service.py` | `WeeklyPracticeService(db, now=system_clock, ai=None, archive=None)`：原有批改流程 + `configure_ai(ai, archive)`、`request_hint`、`get_submission_review`、`generate_submission_review`；AI 失败不影响发布/提交/批改 |
 | `repository.py` | 参数化 SQL、`image_urls`/`answer_image_urls` JSON 编解码、汇总与总分查询 |
 | `public.py` | `WeeklyPracticePublicApi` Protocol：`get_student_submission_stats`、`get_weekly_graded_summary`、`get_total_score_map`（跨模块读模型最小接口；`get_current_question` 、`publish_weekly_question` 等仅由路由/内部调用，不进入公开 Protocol） |
 
@@ -28,7 +28,9 @@
 | 蓝图 | 方法/路径 | 认证/角色 | 请求 → 响应（`data`） |
 |---|---|---|---|
 | student | GET `/api/weekly-practice/student/question/current` | student | 无 → `QuestionResponse` 或 `null`（当前有效题） |
-| student | POST `/api/weekly-practice/student/answer/submit` | student | `AnswerSubmitRequest{question_id,image_urls}` → `{submission_id}` |
+| student | POST `/api/weekly-practice/student/answer/submit` | student | `AnswerSubmitRequest{question_id,image_urls?,answer_text?}`（至少一个载体）→ `{submission_id}` |
+| student | POST `/api/weekly-practice/student/hint` | student | `{question_id,current_step?}` → `{title,hint,next_question,verification_status,provider_source,model,task_id,evidence}`；仅开放期 |
+| student | GET/POST `/api/weekly-practice/student/submission/<id>/review` | student | 读取/生成本人 AI 复盘 → `{submission_id,question_id,question_title,submission,review,task,mistakes}`；POST 归档错因，仅图片时 400 提示未接入 OCR |
 | student | GET `/api/weekly-practice/student/answer/result?question_id=` | student | 本人该题 `SubmissionResponse` 或 `null` |
 | teacher | POST `/api/weekly-practice/teacher/question/publish` | teacher | `QuestionCreateRequest` → `{question_id}` |
 | teacher | GET `/api/weekly-practice/teacher/submissions/pending` | teacher | 无当前题 `[]`；否则当前题 `status=submitted` 的 `SubmissionResponse[]` |
@@ -42,7 +44,7 @@
 | 表 | 关键字段/约束 |
 |---|---|
 | `questions` | `id`、`teacher_id`（FK users）、`title`、`content`、`image_urls JSON`、`max_score DECIMAL(10,2)`、`deadline DATETIME`、`status ENUM('draft','published','closed')`、`created_at/updated_at`；索引 teacher/deadline/status |
-| `submissions` | `id`、`question_id`、`student_id`、`answer_image_urls JSON`、`score DECIMAL(10,2) NULL`、`teacher_comment VARCHAR(500)`、`status ENUM('submitted','graded')`、`submit_time`、`graded_at`、`updated_at`；唯一键 `(question_id, student_id)`；索引 `(question_id,status)`、`student_id`；FK→questions/users |
+| `submissions` | `id`、`question_id`、`student_id`、`answer_image_urls JSON`、`answer_text MEDIUMTEXT NULL`（迁移 0004）、`score DECIMAL(10,2) NULL`、`teacher_comment VARCHAR(500)`、`status ENUM('submitted','graded')`、`submit_time`、`graded_at`、`updated_at`；唯一键 `(question_id, student_id)`；索引 `(question_id,status)`、`student_id`；FK→questions/users |
 | `student_scores` | `user_id PK`、`total_score DECIMAL(10,2)`、`updated_at`；FK→users ON DELETE CASCADE；**仅由本模块批改事务写入** |
 
 ## 5. 关键流程与事务

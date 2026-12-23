@@ -1,8 +1,11 @@
 const { request } = require("../core/request");
 
-// 目标模块接口封装（后端当前为骨架，调用返回 501；暂未接入页面）。
 function createSession(payload) {
   return request({ url: "/api/interactive-study/sessions", method: "POST", data: payload });
+}
+
+function fetchSessions() {
+  return request({ url: "/api/interactive-study/sessions" });
 }
 
 function fetchSession(sessionId) {
@@ -21,4 +24,12 @@ function finishSession(sessionId, payload = { confirm: true }) {
   });
 }
 
-module.exports = { createSession, fetchSession, submitStep, finishSession };
+function retryOpening(sessionId) {
+  return request({
+    url: `/api/interactive-study/sessions/${sessionId}/opening/retry`,
+    method: "POST",
+    data: {}
+  });
+}
+
+module.exports = { createSession, fetchSessions, fetchSession, submitStep, finishSession, retryOpening };

@@ -13,9 +13,9 @@
 | 数据格式 | 请求/响应 JSON，UTF-8；上传使用 `multipart/form-data` |
 | 认证 | `Authorization: Bearer <token>`；不识别任何 `X-User-Id/X-User-Role` Header |
 | 成功响应 | `{"code": 0, "data": <payload>}`；无数据时 `data` 为 `null`、`[]` 或 `{}` 按接口定义 |
-| 业务/HTTP 错误 | HTTP 状态码与 `code` 一致：`{"code": 400, "message": "..."}`；409 手机号重复/冲突；401 未登录或令牌无效；403 角色/权限不足；404 路由不存在；501 接口骨架未实现 |
+| 业务/HTTP 错误 | HTTP 状态码与 `code` 一致：`{"code": 400, "message": "..."}`；409 手机号重复/冲突；401 未登录或令牌无效；403 角色/权限不足；404 路由不存在；502 AI 上游/格式异常；503 AI 未配置；504 AI 超时 |
 | 参数校验失败 | HTTP 400：`{"code":400,"message":"请求数据无效","errors":[{"field":"phone","message":"..."}]}` |
-| 未实现骨架 | 返回 HTTP 501 `{"code":501,"message":"<功能>尚未实现"}`（当前仅 SuperMath AI、交互研习骨架接口） |
+| 未实现能力 | 图片 OCR 与 Lean 未实现；周题复盘遇到仅图片步骤返回 400 说明，AI 输出统一 `AI_GENERATED`（未验证）。全局 501 处理器保留给未来扩展 |
 | 未知异常 | HTTP 500：`{"code":500,"message":"服务器内部错误","request_id":"..."}`，服务端日志记录堆栈与 request_id |
 | 请求追踪 | 所有响应携带 `X-Request-ID`（UUID hex），同时响应头包含 `X-Content-Type-Options: nosniff` |
 | 日期时间 | 服务端 datetime 经 Flask JSON Provider 序列化为 RFC1123 GMT 文本；入参为 Pydantic datetime（ISO8601 或 `YYYY-MM-DD HH:mm:ss`，无时区）。前端 `utils/date.js` 统一解析 |
@@ -27,15 +27,15 @@
 | 产品模块 slug | 后端模块 | 前端 service | 接口前缀 | 当前状态 |
 |---|---|---|---|---|
 | `identity-access` | `identity_access` | `services/identity-access.js` | `/api/identity-access` | MVP 已实现 |
-| `weekly-practice` | `weekly_practice` | `services/weekly-practice.js` | `/api/weekly-practice/student`、`/api/weekly-practice/teacher` | MVP 已实现（图片作答/教师批改） |
-| `knowledge-commons` | `knowledge_commons` | `services/knowledge-commons.js` | `/api/knowledge-commons` | MVP 已实现（帖子列表/详情/发帖） |
+| `weekly-practice` | `weekly_practice` | `services/weekly-practice.js` | `/api/weekly-practice/student`、`/api/weekly-practice/teacher` | 已实现文字/图片提交、教师批改、开放期 AI 提示、提交后 AI 复盘/错因归档 |
+| `knowledge-commons` | `knowledge_commons` | `services/knowledge-commons.js` | `/api/knowledge-commons` | 已实现帖子/回复、AI 知识卡草稿、作者编辑确认/退回、公共知识卡库 |
 | `learning-content` | `learning_content` | `services/learning-content.js` | `/api/learning-content` | MVP 已实现（资源/知识图谱目录） |
-| `learning-archive` | `learning_archive` | `services/learning-archive.js` | `/api/learning-archive` | MVP 已实现（看板/排行榜）；档案/错题库为目标 |
+| `learning-archive` | `learning_archive` | `services/learning-archive.js` | `/api/learning-archive` | 已实现看板/排行榜、个人错题库（AI 归因/重复计数/确认纠正）；掌握度未实现 |
 | `media-upload` | `media_upload` | `services/media-upload.js` | `/api/media-upload`、`/uploads/*` | MVP 已实现（上传/读取） |
-| `supermath-ai` | `supermath_ai` | `services/supermath-ai.js` | `/api/supermath-ai` | **AI Provider 配置 + Chat 调用入口已实现；任务编排/OCR/RAG/Lean 为目标** |
-| `interactive-study` | `interactive_study` | `services/interactive-study.js` | `/api/interactive-study` | **接口骨架，业务未实现（501）** |
+| `supermath-ai` | `supermath_ai` | `services/supermath-ai.js` | `/api/supermath-ai` | 已实现 Provider 双通道、Chat、结构化任务编排/审计、Overview；OCR/Lean 未实现 |
+| `interactive-study` | `interactive_study` | `services/interactive-study.js` | `/api/interactive-study` | 已实现三阶段会话、分级提示、RAG 证据、总结推荐；Lean/OCR 未实现 |
 
-> 目标中尚未冻结的接口（如 AI 证据/反馈、知识卡、错题库、课程成员等）不列入当前契约；待 [产品设计与业务规则](../product/product-design.md) 附录 A 对应 Q 确认后按模块补充，不在代码中预置假实现。
+> 本次实现的增量接口（周题提示/复盘、帖子回复、知识卡、交互研习、错题记忆、AI Overview）详见 [AI 联动实现说明](supermath-ai-integration.md)；课程/班级成员、OCR/多模态、Lean 仍待确认或后续迭代。
 
 ## 3. identity-access（身份、课程与权限，前缀 `/api/identity-access`）
 
@@ -61,11 +61,13 @@
 | 方法 | 路径 | 请求 | 成功 `data` |
 |---|---|---|---|
 | GET | `/api/weekly-practice/student/question/current` | 无 | `QuestionResponse` 或 `null` |
-| POST | `/api/weekly-practice/student/answer/submit` | `AnswerSubmitRequest {question_id(>0), image_urls(1~9, 去空后非空)}` | `{submission_id:int}` |
+| POST | `/api/weekly-practice/student/answer/submit` | `AnswerSubmitRequest {question_id(>0), image_urls?(0~9), answer_text?(≤10000)}`，两者至少一个非空 | `{submission_id:int}` |
+| POST | `/api/weekly-practice/student/hint` | `{question_id, current_step?}` | 开放期 AI 引导提示 `{question_id,title,hint,next_question,verification_status,provider_source,model,task_id,evidence}` |
+| GET/POST | `/api/weekly-practice/student/submission/<id>/review` | 无请求体 | 本人复盘 `{submission_id,question_id,question_title,submission,review?,task?,mistakes[]}`；POST 触发 AI 并归档错因，仅图片提交返回 400（未接入 OCR） |
 | GET | `/api/weekly-practice/student/answer/result?question_id=` | query 正整数 | `SubmissionResponse` 或 `null` |
 
 - `QuestionResponse`: `id, teacher_id, title, content, image_urls: string[], max_score: Decimal字符串, deadline: datetime字符串, status`。
-- `SubmissionResponse`: `id, question_id, student_id, answer_image_urls: string[], submit_time, score: Decimal字符串|null, teacher_comment: string|null, status:"submitted"|"graded"`。
+- `SubmissionResponse`: `id, question_id, student_id, answer_image_urls: string[], answer_text: string, submit_time, score: Decimal字符串|null, teacher_comment: string|null, status:"submitted"|"graded"`。
 - 提交业务错误（HTTP 400）：`question_id 无效` / `当前题目不可提交` / `已超过截止时间` / `本周已提交，不能重复提交`（并发唯一键冲突映射为规范错误为后续优化项）。
 
 ### 4.2 教师端（前缀 `/api/weekly-practice/teacher`，角色 teacher）
@@ -87,9 +89,15 @@
 | GET | `/api/knowledge-commons/forum?channel=` | channel 可选 `qa/checkin/share/mentor` | `ForumHomeResponse {channels, posts}` |
 | GET | `/api/knowledge-commons/forum/post/<post_id>` | path int | `ForumPostResponse` |
 | POST | `/api/knowledge-commons/forum/post` | `ForumPostRequest {title 4~128, content 4~5000, channel enum="qa", course≤64=""}` | `{post_id:int}` |
+| POST | `/api/knowledge-commons/forum/post/<id>/reply` | `{content 1~2000}` | `{reply_id:int}` |
+| POST | `/api/knowledge-commons/forum/post/<id>/organize` | 仅原作者；无请求体 | 生成/更新草稿 `KnowledgeCardResponse` |
+| GET | `/api/knowledge-commons/cards?scope=public\|mine&keyword=&course=` | student | 公共库仅 published；mine 为本人全部状态 |
+| GET/PUT | `/api/knowledge-commons/cards/<id>` | 已发布或本人可见；PUT 仅原作者编辑 | `KnowledgeCardResponse`（含 `source_refs/related_posts/revisions`） |
+| POST | `/api/knowledge-commons/cards/<id>/confirm\|reject` | 仅原作者 | 确认发布（`AUTHOR_CONFIRMED`）或退回（移出公共库） |
 
 - `ForumHomeResponse.channels[]`: `{name, value, desc}`（提问答疑区/学习打卡区/经验分享区/师生指导区）。
-- `ForumPostResponse`: `id, author_id(int|null), channel, course, title, content, reply_count:int, created_at:datetime`。
+- `ForumPostResponse`: `id, author_id(int|null), author_name, channel, course, title, content, reply_count:int, created_at:datetime, replies[], knowledge_card?`。
+- 知识卡草稿仅原作者可见；只有作者确认后的 `status=published` 版本进入公共库与研习检索，`verification_status` 保持 AI_GENERATED（草稿）或 AUTHOR_CONFIRMED（作者确认）。
 - 列表仅 published、最多 20 条、`created_at DESC, id DESC`；详情不存在或非 published → 400 `帖子不存在或已下架`；发帖同事务写 `forum_posts` 与 `learning_events(event_type='forum_post')`。
 
 ## 6. learning-content（学习内容与知识图谱，前缀 `/api/learning-content`，角色 student）
@@ -128,17 +136,18 @@
 
 ## 9. supermath-ai（SuperMath AI 智能中枢 / AI API 驱动入口，前缀 `/api/supermath-ai`）
 
-> **已实现**：用户/官方双通道 AI Provider 配置（OpenAI 兼容）、加密保存与掩码、连接测试、通用 Chat 调用入口。以下接口要求任意已登录角色（`@auth_required()`）；未登录返回 401。任务编排、OCR/RAG/Lean、逐步骤验证状态与学习档案回写仍为目标规则。
+> **已实现**：用户/官方双通道 AI Provider 配置（OpenAI 兼容）、加密保存与掩码、连接测试、Chat、结构化任务编排/审计与学习中枢 Overview。以下接口要求任意已登录角色（`@auth_required()`）；未登录返回 401。OCR 与 Lean 未实现；所有 AI 输出为 `AI_GENERATED`（未验证）。
 
 ### 9.1 AI 驱动配置与调用接口（已实现）
 
 | 方法 | 路径 | 认证 | 请求 | 成功 `data` |
 |---|---|---|---|---|
-| GET | `/api/supermath-ai/provider` | 任意登录用户 | 无 | `AiProviderStatusResponse`：`effective_source:"user"|"official"|"none"`、`user_configured`、`user_enabled`、`base_url`、`model`、`api_key_masked`、`updated_at?`、`official_available`、`official_model`、`policy:"user_first_then_official"` |
+| GET | `/api/supermath-ai/provider` | 任意登录用户 | 无 | `AiProviderStatusResponse`：`effective_source:"user"\|"official"\|"none"`、`user_configured`、`user_enabled`、`base_url`、`model`、`api_key_masked`、`updated_at?`、`official_available`、`official_model`、`policy:"user_first_then_official"` |
 | PUT | `/api/supermath-ai/provider` | 任意登录用户 | `AiProviderUpdateRequest {base_url(1~512), api_key(0~512, 留空保留已存密钥), model(1~128), enabled:bool=true}` | `AiProviderStatusResponse`（不返回原始 API Key/密文） |
 | DELETE | `/api/supermath-ai/provider` | 任意登录用户 | 无 | `AiProviderStatusResponse`（清除个人配置，回退官方/未配置） |
-| POST | `/api/supermath-ai/provider/test` | 任意登录用户 | 无（使用当前有效驱动） | `AiProviderTestResponse {ok:true, provider_source:"user"|"official", model, latency_ms:int, reply_preview:str}` |
-| POST | `/api/supermath-ai/chat` | 任意登录用户 | `AiChatRequest {scene:"general"|"home_guidance"|"weekly_practice"|"knowledge_commons"|"interactive_study"|"learning_archive"="general", task_type:"chat"|"explain"|"hint"|"retrieve"|"organize"|"verify"="chat", prompt(1~8000, trim 后非空), knowledge_point_id?, question_id?, source_id?}` | `AiChatResponse {content:str, provider_source:"user"|"official", model:str, verification_status:"AI_GENERATED", evidence:[], latency_ms:int}` |
+| POST | `/api/supermath-ai/provider/test` | 任意登录用户 | 无（使用当前有效驱动） | `AiProviderTestResponse {ok:true, provider_source:"user"\|"official", model, latency_ms:int, reply_preview:str}` |
+| POST | `/api/supermath-ai/chat` | 任意登录用户 | `AiChatRequest {scene:"general"\|"home_guidance"\|"weekly_practice"\|"knowledge_commons"\|"interactive_study"\|"learning_archive"="general", task_type:"chat"\|"explain"\|"hint"\|"retrieve"\|"organize"\|"verify"="chat", prompt(1~8000, trim 后非空), knowledge_point_id?, question_id?, source_id?}` | `AiChatResponse {content:str, provider_source:"user"\|"official", model:str, verification_status:"AI_GENERATED", evidence:[], latency_ms:int}`；调用结果写 `ai_tasks` |
+| GET | `/api/supermath-ai/overview` | 任意登录用户 | 无 | 学习中枢 Overview（见 9.2） |
 
 **驱动解析与优先级**
 
@@ -156,24 +165,34 @@
 - 系统提示词按 `scene/task_type` 在服务端生成，要求引导式回答且明确“不得声称已经过 Lean 形式化验证、RAG 检索或教师批改”；`/chat` 当前固定返回 `verification_status="AI_GENERATED"`、`evidence=[]`，不调用 OCR/RAG/Lean、不写学习档案。
 - 用户配置持久化表 `user_ai_settings`（Alembic `0003_user_ai_settings`）由 `supermath_ai` 独占写入；删除用户时 FK ON DELETE CASCADE 清理配置。
 
-### 9.2 目标行为（未实现）
+### 9.2 任务编排、审计与 Overview（已实现）
 
-- 任务路由（LLM→OCR/RAG/Lean）、验证状态逐步骤标注（`AI_GENERATED / AI_SELF_CHECKED / LEAN_PASSED / LEAN_FAILED / UNVERIFIED_NOT_APPLICABLE / TEACHER_REVIEWED / AUTHOR_CONFIRMED`）、学习记忆回写、持久化审计与质量评测；详见 [supermath-ai 模块设计](../product/modules/supermath-ai.md)。
-- 后续多模态/OCR/RAG/Lean 的供应商与数据边界待 Q11/Q14 确认；不新增伪造的验证状态或未实现成功接口。
+| 方法 | 路径 | 认证 | 成功 `data` |
+|---|---|---|---|
+| GET | `/api/supermath-ai/overview` | 任意登录用户 | `{provider, weekly:{question,submission}, mistakes[3], sessions[3], cards[3], stats:{mistakes_total,mistakes_pending,repeated_mistakes,sessions_completed,cards_published}}` |
+
+- `SuperMathAiService.run_task` 供周题/知识卡/交互研习调用：按系统提示词调用当前驱动，解析单个 JSON 对象（支持一个 Markdown 代码围栏），返回 `{ok,data,content,provider_source,model,latency_ms,task_id,verification_status:"AI_GENERATED",evidence}`。
+- 任务成功与失败均写 `ai_tasks`（场景、任务类型、来源、Provider/模型、请求摘要、输出、解析 JSON、证据、错误、耗时）；JSON 格式异常映射 502 并记录失败审计。
+- `AI_TRUSTED_HOSTS` 为管理员显式信任的主机名列表，仅对这些主机名豁免 fake-IP 网段拦截；其他主机仍执行公网 IP 校验。真实 Key 仅放本地 `backend/.env`（已忽略）。
+- OCR/多模态、向量 RAG、Lean 与质量评测未实现；知识卡作者确认使用 `AUTHOR_CONFIRMED`，仅代表内容责任确认。
 
 ## 10. interactive-study（交互研习，前缀 `/api/interactive-study`，角色 student）
 
-> **接口骨架，业务尚未实现**：通过认证与参数校验后由 `InteractiveStudyService` 抛出 `NotImplementedError`，全局处理器返回 HTTP 501；当前不创建会话/不读写数据库、不调用 AI/Lean。
+> **已实现**：三阶段会话、文字/公式步骤、分级提示、个人错题库与已发布知识卡检索、总结/推荐与历史。**Lean 与图片 OCR 未实现**；仅支持文字/公式步骤。
 
-| 方法 | 路径 | 请求 | 成功响应草案（实现后） | 当前返回 |
-|---|---|---|---|---|
-| POST | `/api/interactive-study/sessions` | `StudySessionCreateRequest {knowledge_point_id(>0), question_id?}` | `{session_id:int, phase:"understand"}` | 501 `交互研习会话能力尚未实现` |
-| GET | `/api/interactive-study/sessions/<session_id>` | path 正整数 | `{session_id, knowledge_point_id, phase, status, steps:[{...}]}` | 501 |
-| POST | `/api/interactive-study/sessions/<session_id>/steps` | `StudyStepRequest {content≤5000, image_urls 0~9}`（至少一个非空） | `{session_id, phase, feedback, verification_status, next_action}` | 501 `交互研习步骤能力尚未实现` |
-| POST | `/api/interactive-study/sessions/<session_id>/finish` | `StudySessionFinishRequest {confirm:bool=true}` | `{session_id, status}` | 501 `交互研习结束能力尚未实现` |
+| 方法 | 路径 | 请求 | 成功 `data` |
+|---|---|---|---|
+| GET | `/api/interactive-study/sessions` | 无 | 本人研习历史列表 |
+| POST | `/api/interactive-study/sessions` | `{knowledge_point_id(>0), question_id?}` | `{session_id, phase:"understand", topic, opening:{step_id,message,verification_status:"AI_GENERATED",task_id,provider_source,model,latency_ms,evidence}}` |
+| GET | `/api/interactive-study/sessions/<id>` | path 正整数 | `{session_id, knowledge_point_id, topic, course, phase, status, steps[], summary?, evidence[], recommendations[], attempts, can_request_full_solution, created_at, updated_at, finished_at}` |
+| POST | `/api/interactive-study/sessions/<id>/opening/retry` | 无 | 重新生成缺失开场；已有开场返回现有开场摘要 |
+| POST | `/api/interactive-study/sessions/<id>/steps` | `{action:"attempt"|"hint"|"advance", content≤5000, image_urls≤9, request_full_solution?:false}` | `{session_id, phase, status, feedback, verification_status:"AI_GENERATED", next_action, hint_level, verdict, evidence, task_id, provider_source, model, mistakes[], can_request_full_solution, attempts}` |
+| POST | `/api/interactive-study/sessions/<id>/finish` | `{confirm:true, aborted?:false}` | `{session_id, status:"completed"|"aborted", summary?, verification_status?, recommendations[], task_id?, provider_source?, model?, evidence[]}` |
 
-- 阶段枚举草案：`understand`（理解问题）→ `solve`（尝试求解）→ `verify`（完成验证）；`verification_status` 使用总纲 4.4 状态集合。
-- 目标行为：三阶段会话、分级提示、个人错题库 RAG、Lean 局部检查、完成回写学习档案与再练推荐；详见 [interactive-study 模块设计](../product/modules/interactive-study.md)。字段待 Q11/Q12/Q13 确认后冻结。
+- 阶段：`understand` → `solve` → `verify`；仅 `advance` 或 AI 在尝试后建议达成时逐级推进；verify 不能 advance。
+- 提示：L1→L4；`hint` 每次最多升一级；`request_full_solution=true` 直接请求 L4，但服务端仅当有效尝试≥2 或显式请求时允许；反馈属 AI 候选，不冒充 Lean 证明。
+- `attempt` 需文字/公式内容；当 verdict 为 `incorrect/partial/stuck` 且有错因时归档到本人 `learning_mistakes`，重复出现累计 `occurrence_count`。
+- 检索只取本人错题与 `published` 知识卡，并在 `evidence[]` 返回可读来源；已实现见 [AI 联动实现说明](supermath-ai-integration.md)。
 
 ## 11. 健康检查与其它
 
@@ -188,8 +207,9 @@
 
 ## 12. 契约测试与模块文档位置
 
-- HTTP 契约/认证/DTO/AI 配置与 Chat/501 骨架：`backend/tests/test_http_contract.py`
-- 服务规则：`backend/tests/test_identity_access_service.py`、`test_weekly_practice_service.py`、`test_learning_archive_service.py`、`test_media_upload_service.py`、`test_supermath_ai_service.py`、`test_supermath_ai_client.py`
+- HTTP 契约/认证/DTO/AI 配置与 Chat/交互研习/Overview：`backend/tests/test_http_contract.py`
+- 服务规则：`test_identity_access_service.py`、`test_weekly_practice_service.py`、`test_learning_archive_service.py`、`test_media_upload_service.py`、`test_supermath_ai_service.py`、`test_supermath_ai_client.py`、`test_ai_orchestration.py`
+- 周题提示/复盘、回复、知识卡、交互研习、错题记忆与 Overview 的增量契约：[AI 联动实现说明](supermath-ai-integration.md)
 - 真实 MySQL 全流程契约：`backend/tests/test_integration_mysql.py`
 - 前端 service URL/请求体断言：`frontend/tests/services.test.js`
 - 各模块业务规则与验收标准：[product/modules/README.md](../product/modules/README.md)

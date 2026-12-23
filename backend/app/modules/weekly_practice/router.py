@@ -12,6 +12,9 @@ from app.modules.weekly_practice.schemas import (
     QuestionResponse,
     SubmissionCreatedResponse,
     SubmissionResponse,
+    WeeklyHintRequest,
+    WeeklyHintResponse,
+    WeeklyReviewResponse,
 )
 from app.modules.weekly_practice.service import WeeklyPracticeService
 
@@ -46,6 +49,24 @@ def create_blueprints(service: WeeklyPracticeService) -> Tuple[Blueprint, Bluepr
             raise ValueError("question_id 无效")
         data = service.fetch_student_result(question_id, g.user_id)
         return ok(_submission_response(data))
+
+    @student_bp.post("/hint")
+    @auth_required(role="student")
+    def request_hint() -> Any:
+        data = service.request_hint(g.user_id, validated_json(WeeklyHintRequest))
+        return ok(WeeklyHintResponse(**data).dict())
+
+    @student_bp.get("/submission/<int:submission_id>/review")
+    @auth_required(role="student")
+    def get_submission_review(submission_id: int) -> Any:
+        data = service.get_submission_review(g.user_id, submission_id)
+        return ok(WeeklyReviewResponse(**data).dict())
+
+    @student_bp.post("/submission/<int:submission_id>/review")
+    @auth_required(role="student")
+    def generate_submission_review(submission_id: int) -> Any:
+        data = service.generate_submission_review(g.user_id, submission_id)
+        return ok(WeeklyReviewResponse(**data).dict())
 
     @teacher_bp.post("/question/publish")
     @auth_required(role="teacher")

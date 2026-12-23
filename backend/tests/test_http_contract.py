@@ -346,21 +346,87 @@ def test_supermath_ai_chat_route_validates_and_returns_generated_status(
     assert response.json["data"]["content"] == "候选讲解"
 
 
-def test_interactive_study_interface_skeleton_validates_and_returns_not_implemented(client, token_service):
+def test_interactive_study_routes_validate_and_return_contract(container, client, token_service, monkeypatch):
     headers = _headers(token_service)
     assert client.post("/api/interactive-study/sessions", json={"knowledge_point_id": 3}).status_code == 401
     invalid = client.post("/api/interactive-study/sessions", json={}, headers=headers)
     assert invalid.status_code == 400
+    monkeypatch.setattr(
+        container.interactive_study,
+        "create_session",
+        lambda user_id, payload: {
+            "session_id": 12,
+            "phase": "understand",
+            "topic": "积分领地",
+            "opening": {"message": "先说说你的理解", "verification_status": "AI_GENERATED"},
+        },
+    )
+    monkeypatch.setattr(
+        container.interactive_study,
+        "get_session",
+        lambda user_id, session_id: {
+            "session_id": session_id,
+            "knowledge_point_id": 3,
+            "topic": "积分领地",
+            "phase": "understand",
+            "status": "active",
+            "steps": [{"id": 1, "role": "ai", "content": "先说说你的理解"}],
+        },
+    )
+    monkeypatch.setattr(
+        container.interactive_study,
+        "submit_step",
+        lambda user_id, session_id, payload: {
+            "session_id": session_id,
+            "phase": "solve",
+            "feedback": "这一步的面积元素漏了因子 r",
+            "verification_status": "AI_GENERATED",
+            "next_action": "advance",
+            "evidence": [{"type": "personal_mistake", "id": 1, "title": "漏乘 r"}],
+        },
+    )
+    monkeypatch.setattr(
+        container.interactive_study,
+        "finish_session",
+        lambda user_id, session_id, payload: {"session_id": session_id, "status": "completed"},
+    )
     created = client.post("/api/interactive-study/sessions", json={"knowledge_point_id": 3}, headers=headers)
-    assert created.status_code == 501
-    assert created.json == {"code": 501, "message": "交互研习会话能力尚未实现"}
-    invalid_step = client.post("/api/interactive-study/sessions/1/steps", json={}, headers=headers)
+    assert created.status_code == 200
+    assert created.json["data"]["session_id"] == 12 and created.json["data"]["topic"] == "积分领地"
+    fetched = client.get("/api/interactive-study/sessions/12", headers=headers)
+    assert fetched.status_code == 200 and fetched.json["data"]["steps"][0]["content"] == "先说说你的理解"
+    invalid_step = client.post("/api/interactive-study/sessions/12/steps", json={}, headers=headers)
     assert invalid_step.status_code == 400
     step = client.post(
-        "/api/interactive-study/sessions/1/steps", json={"content": "令 x = r cos θ"}, headers=headers
+        "/api/interactive-study/sessions/12/steps", json={"content": "令 x = r cos θ"}, headers=headers
     )
-    assert step.status_code == 501
+    assert step.status_code == 200 and step.json["data"]["phase"] == "solve"
     finished = client.post(
-        "/api/interactive-study/sessions/1/finish", json={"confirm": True}, headers=headers
+        "/api/interactive-study/sessions/12/finish", json={"confirm": True}, headers=headers
     )
-    assert finished.status_code == 501
+    assert finished.status_code == 200 and finished.json["data"]["status"] == "completed"
+
+
+def test_supermath_ai_overview_route_is_authenticated(container, client, token_service, monkeypatch):
+    assert client.get("/api/supermath-ai/overview").status_code == 401
+    monkeypatch.setattr(
+        container.supermath_ai,
+        "overview",
+        lambda user_id: {
+            "provider": {"effective_source": "official"},
+            "weekly": {"question": None, "submission": None},
+            "mistakes": [],
+            "sessions": [],
+            "cards": [],
+            "stats": {
+                "mistakes_total": 0,
+                "mistakes_pending": 0,
+                "repeated_mistakes": 0,
+                "sessions_completed": 0,
+                "cards_published": 0,
+            },
+        },
+    )
+    response = client.get("/api/supermath-ai/overview", headers=_headers(token_service))
+    assert response.status_code == 200
+    assert response.json["data"]["provider"]["effective_source"] == "official"

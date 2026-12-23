@@ -1,0 +1,45 @@
+<view class="page-shell card-page">
+  <view wx:if="{{loading}}" class="loading-state">正在打开知识卡…</view>
+  <view wx:elif="{{error && !card}}" class="error-card"><text>{{error}}</text><button class="quiet-button" bindtap="retry">重新加载</button></view>
+  <block wx:elif="{{card}}">
+    <view class="card-banner {{card.status}}">
+      <view class="banner-top"><text class="banner-label">{{card.statusLabel}}</text><text class="banner-version">v{{card.version}}</text></view>
+      <text class="banner-copy">{{card.statusCopy}}</text>
+    </view>
+    <block wx:if="{{!editing}}">
+      <view class="paper">
+        <view class="paper-meta"><text class="meta-chip">{{card.course || "课程讨论"}}</text><text wx:if="{{card.knowledge_point}}" class="meta-chip soft">{{card.knowledge_point}}</text><text class="meta-status">{{card.verificationLabel}}</text></view>
+        <text class="paper-title" user-select>{{card.title}}</text>
+        <view class="paper-author"><view class="author-avatar">{{card.authorInitial}}</view><view><text class="author-name">{{card.author_name || (card.is_owner ? "我" : "同学")}} · {{card.is_owner ? "知识卡作者" : "作者确认"}}</text><text class="author-date">更新于 {{card.updatedText}} · 第 {{card.version}} 版</text></view></view>
+        <view class="paper-rule"></view>
+        <text wx:if="{{card.summary}}" class="paper-summary">{{card.summary}}</text>
+        <text class="paper-content" user-select>{{card.content}}</text>
+        <view wx:if="{{card.tags.length}}" class="tag-row"><text wx:for="{{card.tags}}" wx:key="*this" class="tag"># {{item}}</text></view>
+      </view>
+      <view wx:if="{{error}}" class="error-card"><text>{{error}}</text></view>
+      <view wx:if="{{card.is_owner}}" class="owner-actions">
+        <button class="btn-primary" loading="{{saving}}" disabled="{{saving}}" bindtap="confirmCard" wx:if="{{card.status !== 'published'}}">确认内容并发布</button>
+        <button class="ghost-btn" disabled="{{saving}}" bindtap="startEdit">{{card.status === "published" ? "修订已发布知识卡" : "编辑草稿"}}</button>
+        <button wx:if="{{card.status !== 'rejected'}}" class="ghost-btn danger" disabled="{{saving}}" bindtap="rejectCard">{{card.status === "published" ? "退回并撤出公共知识库" : "退回草稿"}}</button>
+      </view>
+      <view class="source-card">
+        <text class="source-title">来源与署名</text>
+        <view wx:for="{{card.sourceRefs}}" wx:key="id" class="source-row"><text class="source-type">{{item.typeLabel}}</text><text class="source-name">{{item.author_name}}</text><text class="source-id">#{{item.id}}</text></view>
+        <view wx:if="{{card.related_posts.length}}" class="related-block"><text class="source-title">关联的相似讨论</text><view wx:for="{{card.related_posts}}" wx:key="id" class="related-row" bindtap="openPost" data-id="{{item.id}}" role="button"><text class="related-name">{{item.title}}</text><text class="related-go">查看 ›</text></view></view>
+      </view>
+      <view class="revision-card"><text class="source-title">版本记录</text><view wx:for="{{card.revisionList}}" wx:key="id" class="revision-row"><text class="revision-dot"></text><text class="revision-name">{{item.changeLabel}} · v{{item.version}}</text><text class="revision-date">{{item.dateText}}</text></view></view>
+      <view class="card-links"><text bindtap="goCards">知识卡库 ›</text><text bindtap="goStudy">用它开启交互研习 ›</text></view>
+    </block>
+    <view wx:else class="edit-panel">
+      <text class="edit-title">编辑知识卡</text><text class="edit-tip">保留来源与版本；AI 整理内容由你核对并承担确认责任。</text>
+      <text class="field-label">标题</text><input class="input" maxlength="128" value="{{form.title}}" data-field="title" bindinput="onFieldInput" />
+      <text class="field-label">摘要</text><textarea class="textarea short" maxlength="500" value="{{form.summary}}" data-field="summary" bindinput="onFieldInput"></textarea>
+      <text class="field-label">正文（可使用小标题、步骤和公式）</text><textarea class="textarea tall" maxlength="20000" value="{{form.content}}" data-field="content" bindinput="onFieldInput"></textarea>
+      <view class="form-two"><view class="form-half"><text class="field-label">课程</text><input class="input" maxlength="64" value="{{form.course}}" data-field="course" bindinput="onFieldInput" /></view><view class="form-half"><text class="field-label">知识点</text><input class="input" maxlength="128" value="{{form.knowledgePoint}}" data-field="knowledgePoint" bindinput="onFieldInput" /></view></view>
+      <text class="field-label">标签（空格或逗号分隔）</text><input class="input" maxlength="300" value="{{form.tagsText}}" data-field="tagsText" bindinput="onFieldInput" />
+      <text wx:if="{{error}}" class="form-error">{{error}}</text>
+      <button class="btn-primary" loading="{{saving}}" disabled="{{saving}}" bindtap="saveEdit">保存修订</button>
+      <button class="ghost-btn" disabled="{{saving}}" bindtap="cancelEdit">取消</button>
+    </view>
+  </block>
+</view>

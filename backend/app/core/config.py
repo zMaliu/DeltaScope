@@ -51,6 +51,7 @@ class Settings:
     ai_official_model: str = ""
     ai_request_timeout: int = 30
     ai_allow_private_base_url: bool = False
+    ai_trusted_hosts: FrozenSet[str] = frozenset()
     ai_settings_secret: str = ""
 
     max_upload_mb: int = 5
@@ -116,6 +117,9 @@ class Settings:
             ai_official_model=os.getenv("AI_OFFICIAL_MODEL", "").strip(),
             ai_request_timeout=_env_int("AI_REQUEST_TIMEOUT", 30),
             ai_allow_private_base_url=_env_bool("AI_ALLOW_PRIVATE_BASE_URL", False),
+            ai_trusted_hosts=frozenset(
+                host.strip().lower() for host in os.getenv("AI_TRUSTED_HOSTS", "").split(",") if host.strip()
+            ),
             ai_settings_secret=os.getenv("AI_SETTINGS_SECRET", ""),
             max_upload_mb=_env_int("MAX_UPLOAD_MB", 5),
             allowed_upload_extensions=extensions,

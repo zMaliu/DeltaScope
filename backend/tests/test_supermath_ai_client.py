@@ -29,6 +29,18 @@ def test_private_hosts_blocked_unless_allowed():
     with pytest.raises(UpstreamError, match="内网、本地或保留地址"):
         ensure_host_allowed("https://127.0.0.1/v1", allow_private=False)
     ensure_host_allowed("https://127.0.0.1/v1", allow_private=True)
+    with pytest.raises(UpstreamError, match="内网、本地或保留地址"):
+        ensure_host_allowed("https://198.18.0.99/v1", allow_private=False)
+
+
+def test_explicit_trusted_hostname_bypasses_fake_ip_guard_only_for_that_host():
+    ensure_host_allowed(
+        "https://api.deepseek.com/v1", allow_private=False, trusted_hosts=("API.DEEPSEEK.COM",)
+    )
+    with pytest.raises(UpstreamError, match="内网、本地或保留地址"):
+        ensure_host_allowed(
+            "https://198.18.0.99/v1", allow_private=False, trusted_hosts=("api.deepseek.com",)
+        )
 
 
 class _FakeResponse:
@@ -65,7 +77,8 @@ def test_openai_compatible_client_posts_chat_completions(monkeypatch):
     opener = _FakeOpener(data=body)
     monkeypatch.setattr(urllib.request, "build_opener", lambda *handlers: opener)
     monkeypatch.setattr(
-        "app.modules.supermath_ai.client.ensure_host_allowed", lambda base_url, allow_private: None
+        "app.modules.supermath_ai.client.ensure_host_allowed",
+        lambda base_url, allow_private, trusted_hosts=(): None,
     )
     client = OpenAICompatibleClient(timeout_seconds=12, allow_private_base_url=True)
     config = ProviderConfig(
@@ -86,7 +99,8 @@ def test_openai_compatible_client_maps_upstream_failures(monkeypatch):
         source="user", base_url="https://api.example.com/v1", api_key="sk-test-secret", model="m"
     )
     monkeypatch.setattr(
-        "app.modules.supermath_ai.client.ensure_host_allowed", lambda base_url, allow_private: None
+        "app.modules.supermath_ai.client.ensure_host_allowed",
+        lambda base_url, allow_private, trusted_hosts=(): None,
     )
     http_error = urllib.error.HTTPError(
         "https://api.example.com/v1/chat/completions", 401, "Unauthorized", {}, io.BytesIO(b"")

@@ -9,7 +9,25 @@
     <text class="article-content" user-select>{{kind === 'resource' ? detail.summary : detail.content}}</text>
     <view wx:if="{{kind === 'resource'}}" class="article-notice">{{detail.status === 'planning' ? '本条资料正在整理中，目前展示资料介绍，正文和附件尚未开放。' : '当前展示资料说明，暂未提供可下载附件。'}}</view>
     <view wx:if="{{!detail.author_id && kind === 'post'}}" class="article-notice">这是一篇用于说明社区内容形式的示例分享。</view>
-    <view class="article-end"><text>✦</text><text>把思考留下，让灵感继续</text></view>
-    <button wx:if="{{kind === 'post'}}" class="article-compose" bindtap="compose">我也想分享一个思路 →</button>
+    <block wx:if="{{kind === 'post'}}">
+      <view wx:if="{{card || isOwner}}" class="ai-card-entry {{card && card.status === 'published' ? 'published' : ''}}">
+        <view class="ai-entry-head"><text class="ai-entry-kicker">SUPERMATH AI · 知识沉淀</text><text wx:if="{{card}}" class="ai-card-status {{card.status}}">{{card.status === "published" ? "作者已确认 · 已发布" : card.status === "draft" ? "AI 整理 · 待作者确认" : "已退回"}}</text></view>
+        <block wx:if="{{card}}"><text class="ai-entry-title">{{card.title}}</text><text class="ai-entry-copy">{{card.status === "published" ? "这张知识卡由作者确认发布，已进入公共知识库并可供交互研习检索。" : card.status === "draft" ? "AI 已根据帖子与回复生成草稿，只有作者可以编辑、确认发布或退回。" : "该草稿已被作者退回，不会进入公共知识库，可重新整理后再确认。"}}</text><button class="ai-entry-btn" bindtap="openCard">{{card.status === "published" ? "阅读知识卡 →" : "查看 / 确认草稿 →"}}</button></block>
+        <block wx:elif="{{isOwner}}"><text class="ai-entry-title">把讨论整理成可复用的解法</text><text class="ai-entry-copy">SuperMath AI 会依据原帖和同学回复生成待确认草稿；你可编辑后再决定是否发布，AI 不会自动公开。</text><button class="ai-entry-btn" loading="{{organizing}}" disabled="{{organizing}}" bindtap="organize">AI 整理为知识卡</button></block>
+        <text wx:if="{{organizationError}}" class="ai-entry-error">{{organizationError}}</text>
+      </view>
+      <view wx:if="{{!isOwner && !card}}" class="ai-community-tip"><text>知识卡由原作者确认发布；你可以在下方补充思路，帮助这段讨论变成可复用的知识。</text></view>
+      <view class="reply-section">
+        <view class="reply-heading"><text class="reply-title">一起把问题想明白</text><text class="reply-count">{{replies.length}} 条回复</text></view>
+        <view wx:if="{{!replies.length}}" class="reply-empty"><text>还没有回复。写下你的解法、追问或不同思路，帮助原作者完善知识卡。</text></view>
+        <view wx:for="{{replies}}" wx:key="id" class="reply-item"><view class="reply-avatar">{{item.initial}}</view><view class="reply-main"><view class="reply-meta"><text class="reply-author">{{item.author_name || "同学"}}</text><text class="reply-date">{{item.dateText}}</text></view><text class="reply-content" user-select>{{item.content}}</text></view></view>
+        <view class="reply-composer">
+          <textarea class="reply-input" maxlength="2000" auto-height placeholder="补充解法、指出缺失条件，或提出新的追问…" value="{{replyText}}" bindinput="onReplyInput" disabled="{{replySubmitting}}"></textarea>
+          <view class="reply-actions"><text class="reply-note">{{replyText.length}} / 2000 · 回复将公开署名</text><button class="reply-submit" loading="{{replySubmitting}}" disabled="{{replySubmitting}}" bindtap="submitReply">发表回复</button></view>
+        </view>
+      </view>
+      <view class="article-end"><text>✦</text><text>把思考留下，让灵感继续</text></view>
+      <view class="note-links"><text class="article-compose" bindtap="compose">我也要发布一篇分享 →</text><text class="cards-link" bindtap="goCards">浏览知识卡库 ›</text></view>
+    </block>
   </block>
 </view>

@@ -60,6 +60,23 @@ test("product module services call module-prefixed endpoint contracts", async ()
   await interactiveStudy.createSession({ knowledge_point_id: 3 });
   await interactiveStudy.submitStep(4, { content: "r dr dθ" });
   await interactiveStudy.finishSession(4);
+  await weeklyPractice.submitAnswer(2, [], "面积元素是 r dr dθ");
+  await weeklyPractice.requestHint(2, "我不确定面积元素");
+  await weeklyPractice.fetchSubmissionReview(8);
+  await weeklyPractice.generateSubmissionReview(8);
+  await knowledgeCommons.fetchForumPost(3);
+  await knowledgeCommons.replyPost(3, "雅可比行列式的绝对值是 r");
+  await knowledgeCommons.organizePost(3);
+  await knowledgeCommons.fetchCards("mine", "极限", "");
+  await knowledgeCommons.fetchCard(9);
+  await knowledgeCommons.updateCard(9, { title: "新标题内容", content: "新正文内容", tags: ["积分"] });
+  await knowledgeCommons.confirmCard(9);
+  await knowledgeCommons.rejectCard(9);
+  await learningArchive.fetchMistakes(10);
+  await learningArchive.correctMistake(5, { status: "confirmed" });
+  await supermathAi.fetchOverview();
+  await interactiveStudy.fetchSessions();
+  await interactiveStudy.retryOpening(4);
   assert.deepEqual(
     calls.map((item) => [item.url.replace("http://127.0.0.1:5051", ""), item.method]),
     [
@@ -80,7 +97,24 @@ test("product module services call module-prefixed endpoint contracts", async ()
       ["/api/supermath-ai/chat", "POST"],
       ["/api/interactive-study/sessions", "POST"],
       ["/api/interactive-study/sessions/4/steps", "POST"],
-      ["/api/interactive-study/sessions/4/finish", "POST"]
+      ["/api/interactive-study/sessions/4/finish", "POST"],
+      ["/api/weekly-practice/student/answer/submit", "POST"],
+      ["/api/weekly-practice/student/hint", "POST"],
+      ["/api/weekly-practice/student/submission/8/review", "GET"],
+      ["/api/weekly-practice/student/submission/8/review", "POST"],
+      ["/api/knowledge-commons/forum/post/3", "GET"],
+      ["/api/knowledge-commons/forum/post/3/reply", "POST"],
+      ["/api/knowledge-commons/forum/post/3/organize", "POST"],
+      ["/api/knowledge-commons/cards?scope=mine&keyword=%E6%9E%81%E9%99%90", "GET"],
+      ["/api/knowledge-commons/cards/9", "GET"],
+      ["/api/knowledge-commons/cards/9", "PUT"],
+      ["/api/knowledge-commons/cards/9/confirm", "POST"],
+      ["/api/knowledge-commons/cards/9/reject", "POST"],
+      ["/api/learning-archive/mistakes?limit=10", "GET"],
+      ["/api/learning-archive/mistakes/5/correct", "POST"],
+      ["/api/supermath-ai/overview", "GET"],
+      ["/api/interactive-study/sessions", "GET"],
+      ["/api/interactive-study/sessions/4/opening/retry", "POST"]
     ]
   );
   assert.deepEqual(calls[0].data, { submission_id: 5, score: 7, teacher_comment: "好" });
@@ -94,6 +128,12 @@ test("product module services call module-prefixed endpoint contracts", async ()
   });
   assert.deepEqual(calls[14].data, { scene: "general", prompt: "解释极限定义" });
   assert.deepEqual(calls[17].data, { confirm: true });
+  assert.deepEqual(calls[18].data, { question_id: 2, image_urls: [], answer_text: "面积元素是 r dr dθ" });
+  assert.deepEqual(calls[19].data, { question_id: 2, current_step: "我不确定面积元素" });
+  assert.deepEqual(calls[23].data, { content: "雅可比行列式的绝对值是 r" });
+  assert.deepEqual(calls[25].data, {});
+  assert.deepEqual(calls[27].data, { title: "新标题内容", content: "新正文内容", tags: ["积分"] });
+  assert.deepEqual(calls[31].data, { status: "confirmed" });
 });
 
 test("media upload service reads nested data envelope and sends bearer token", async () => {

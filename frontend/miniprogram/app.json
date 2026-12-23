@@ -17,7 +17,12 @@
     "pages/teacher/detail/index",
     "pages/teacher/publish/index",
     "pages/student/compose/index",
-    "pages/student/note/index"
+    "pages/student/note/index",
+    "pages/student/supermath/index",
+    "pages/student/study/index",
+    "pages/student/card/index",
+    "pages/student/cards/index",
+    "pages/student/review/index"
   ],
   "window": {
     "navigationBarTitleText": "观微元 DeltaScope",

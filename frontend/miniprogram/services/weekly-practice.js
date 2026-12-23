@@ -8,11 +8,13 @@ function fetchAnswerResult(questionId) {
   return request({ url: `/api/weekly-practice/student/answer/result?question_id=${questionId}` });
 }
 
-function submitAnswer(questionId, imageUrls) {
+function submitAnswer(questionId, imageUrls, answerText = "") {
+  const data = { question_id: questionId, image_urls: imageUrls };
+  if (answerText) data.answer_text = answerText;
   return request({
     url: "/api/weekly-practice/student/answer/submit",
     method: "POST",
-    data: { question_id: questionId, image_urls: imageUrls }
+    data
   });
 }
 
@@ -36,6 +38,26 @@ function gradeSubmission({ submissionId, score, teacherComment }) {
   });
 }
 
+function requestHint(questionId, currentStep) {
+  return request({
+    url: "/api/weekly-practice/student/hint",
+    method: "POST",
+    data: { question_id: questionId, current_step: currentStep || "" }
+  });
+}
+
+function fetchSubmissionReview(submissionId) {
+  return request({ url: `/api/weekly-practice/student/submission/${submissionId}/review` });
+}
+
+function generateSubmissionReview(submissionId) {
+  return request({
+    url: `/api/weekly-practice/student/submission/${submissionId}/review`,
+    method: "POST",
+    data: {}
+  });
+}
+
 module.exports = {
   fetchCurrentQuestion,
   fetchAnswerResult,
@@ -43,5 +65,8 @@ module.exports = {
   publishQuestion,
   fetchPendingSubmissions,
   fetchSubmissionDetail,
-  gradeSubmission
+  gradeSubmission,
+  requestHint,
+  fetchSubmissionReview,
+  generateSubmissionReview
 };

@@ -48,7 +48,7 @@ pip install pre-commit && pre-commit install
 | `TOKEN_SECRET` | 开发随机/生产必须显式提供 | 生产要求 ≥32 字符，缺失时不会随机补值 |
 | `TOKEN_EXPIRES_IN` | 604800 | 令牌有效期秒 |
 | `AI_OFFICIAL_BASE_URL` / `AI_OFFICIAL_API_KEY` / `AI_OFFICIAL_MODEL` | `https://api.openai.com/v1` / 空 / 空 | 官方 OpenAI 兼容 AI API（用户 API 优先、官方 API 兜底）；后两者均非空才可用官方；Key 只存服务端环境变量 |
-| `AI_REQUEST_TIMEOUT` / `AI_ALLOW_PRIVATE_BASE_URL` | 30 / false | 上游请求超时秒数；仅可信本地/自建模型才开启允许 HTTP 与私有地址 |
+| `AI_REQUEST_TIMEOUT` / `AI_ALLOW_PRIVATE_BASE_URL` / `AI_TRUSTED_HOSTS` | 30 / false / 空 | 上游请求超时秒数；仅可信本地/自建模型才开启允许 HTTP 与私有地址；`AI_TRUSTED_HOSTS` 为管理员显式信任的主机名（逗号分隔），仅豁免这些域名的 fake-IP 网段拦截。真实 Key 仅放本地 `backend/.env`（已忽略） |
 | `AI_SETTINGS_SECRET` | 空（由 `TOKEN_SECRET` 派生） | 用户 AI API Key 的 Fernet 加密密钥；生产建议显式配置，轮换会使旧密文不可解密 |
 | `ADMIN_ACCOUNT/ADMIN_PASSWORD/ADMIN_NICKNAME` | admin/空/系统管理员 | 仅 `manage.py bootstrap-admin` 初始化数据库管理员时使用；已存在同账号管理员则幂等跳过 |
 | `TEACHER_AUTH_CODE` | 开发 gdutmath，生产空 | 教师认证码；生产必须提供 |

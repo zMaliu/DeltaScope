@@ -1,16 +1,21 @@
-<view class="page">
-  <view class="card">
-    <view class="section-title">上传答题图片</view>
-    <view class="grid">
-      <view class="img-box" wx:for="{{images}}" wx:key="*this">
-        <image class="img" src="{{item}}" mode="aspectFill" bindtap="preview" data-index="{{index}}" />
-        <view class="delete-btn" data-index="{{index}}" bindtap="removeImage">✕</view>
-      </view>
-      <view class="upload-btn" bindtap="addImages" wx:if="{{images.length < 9}}">
-        <text class="plus-icon">+</text>
-        <text class="upload-text">添加图片</text>
-      </view>
+<view class="page submit-page">
+  <view class="submit-head"><text class="submit-kicker">周题精练 · 保留你的思考过程</text><text class="submit-title">先写下思路，再交给老师</text><text class="submit-sub">文字/公式步骤可用于提交后的 AI 逐步骤复盘；图片仅提交给教师批改，当前未接入 OCR。</text></view>
+  <view class="card answer-card">
+    <view class="card-heading"><text class="section-title">作答步骤</text><text class="step-count">{{answerText.length}} / 10000</text></view>
+    <textarea class="answer-input" maxlength="10000" auto-height placeholder="例如：令 x = r cosθ，y = r sinθ；写出换元后的被积函数、面积元素与积分上下限…" value="{{answerText}}" bindinput="onAnswerInput" disabled="{{submitting}}"></textarea>
+    <view class="ai-guidance">
+      <view class="guidance-head"><view><text class="guidance-title">SuperMath AI 开放期提示</text><text class="guidance-desc">截止前只给追问与概念提示，不直接给最终答案。</text></view><button class="hint-button" loading="{{hintLoading}}" disabled="{{hintLoading || submitting}}" bindtap="requestHint">先要一个提示</button></view>
+      <view wx:if="{{hint}}" class="hint-result"><view class="hint-top"><text class="hint-title">{{hint.title}}</text><text class="hint-badge">AI 生成 · 未验证</text></view><text class="hint-text" user-select>{{hint.hint}}</text><view class="hint-question"><text class="hint-q-label">留给你的问题</text><text class="hint-q-text" user-select>{{hint.next_question}}</text></view><text class="hint-source">{{hint.provider_source === "user" ? "我的 API" : "官方 API"}} · {{hint.model}}</text></view>
     </view>
   </view>
-  <button class="btn-primary" bindtap="submitAnswer">提交答案</button>
+  <view class="card images-card">
+    <view class="card-heading"><view><text class="section-title">作答图片（可选）</text><text class="images-sub">文字步骤或图片至少提交一种，最多 9 张。</text></view></view>
+    <view class="grid">
+      <view class="img-box" wx:for="{{images}}" wx:key="*this"><image class="img" src="{{item}}" mode="aspectFill" bindtap="preview" data-index="{{index}}" /><view class="delete-btn" data-index="{{index}}" bindtap="removeImage">✕</view></view>
+      <view class="upload-btn" bindtap="addImages" wx:if="{{images.length < 9}}"><text class="plus-icon">+</text><text class="upload-text">添加图片</text></view>
+    </view>
+  </view>
+  <text wx:if="{{error}}" class="form-error submit-error" role="alert">{{error}}</text>
+  <button class="btn-primary" loading="{{submitting}}" disabled="{{submitting}}" bindtap="submitAnswer">提交答案 →</button>
+  <view class="privacy-note"><text>提交后：教师评分与评语仍由教师决定；AI 复盘是候选分析，不替代教师判断。</text></view>
 </view>

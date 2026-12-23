@@ -2,7 +2,7 @@
 
 > 路径：`backend/app/modules/learning_archive/`
 > 产品对应：个人学习档案 / 错题库 / 学情洞察（当前仅 MVP：行为事件计数、学情看板、公开排行榜；档案/错题库/掌握度/推荐为目标规则，见 [产品设计与业务规则](../../../../product/product-design.md) 第 5.4 节）
-> 状态：MVP 已实现；事件仅 `forum_post` 有业务上报，`resource_view` 恒为 0。
+> 状态：事件/看板/排行已实现，并在迁移 0004 新增 **个人错题库**（AI 归因写入、重复错因计数、待确认/已确认/已校正、检索给交互研习）；`resource_view` 仍恒为 0，精细掌握度未实现。详见 [AI 联动实现说明](../../../../docs/supermath-ai-integration.md)。
 
 ## 1. 职责
 
@@ -17,9 +17,9 @@
 |---|---|
 | `router.py` | 导出 `learning_archive_ranking`（前缀 `/api/learning-archive`：公开排行榜 `/ranking`）与 `learning_archive_student`（前缀 `/api/learning-archive`：学习看板 `/dashboard`，需 student） |
 | `schemas.py` | `DashboardStats`、`DashboardDimension`、`DashboardResponse`、`RankingRow` |
-| `service.py` | `LearningArchiveService(db, weekly_practice, identity_access)`：`record_activity`、`get_dashboard`、`get_ranking`；依赖注入两个 public Protocol |
-| `repository.py` | `insert_learning_event`、`get_learning_event_counts`（按 user_id 分组计数） |
-| `public.py` | `LearningArchivePublicApi` Protocol：`record_activity(user_id, event_type, target_type="", target_id=None, conn=None)` |
+| `service.py` | `LearningArchiveService(db, weekly_practice, identity_access)`：原有看板/排行 + `save_mistakes`、`list_mistakes`、`retrieve_mistakes`、`correct_mistake`、`list_knowledge_points` |
+| `repository.py` | 事件写入/计数；错题写入/聚合更新/确认/按知识点或关键词检索；知识点词表读取 |
+| `public.py` | `LearningArchivePublicApi`：`record_activity`、`save_mistakes`、`list_mistakes`、`retrieve_mistakes`、`correct_mistake`、`list_knowledge_points` |
 
 ## 3. HTTP 接口
 
@@ -27,6 +27,8 @@
 |---|---|---|---|
 | GET | `/api/learning-archive/ranking?limit=50` | **公开（无鉴权）** | `RankingRow[]`：`user_id、nickname、avatar_url、week_score、total_score、question_id、teacher_comment`；`limit` 限制 1～100 |
 | GET | `/api/learning-archive/dashboard` | student | `{dimensions:[{label,value,percent}], suggestions:string[], stats:{submitted,graded,forum_posts,resource_views}}` |
+| GET | `/api/learning-archive/mistakes?limit=50` | student | 本人 `MistakeResponse[]`（含来源、错因、知识点、置信度、确认状态、复现次数） |
+| POST | `/api/learning-archive/mistakes/<id>/correct` | student（仅本人） | `{status:"confirmed"\|"corrected"\|"pending", error_tag?, error_detail?}` → `MistakeResponse` |
 
 ## 4. 数据所有权
 

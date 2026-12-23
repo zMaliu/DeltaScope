@@ -2,7 +2,7 @@
 
 > 路径：`backend/app/modules/knowledge_commons/`
 > 产品对应：**智库共研**（产品 v2.0 三场景之一）
-> 当前状态：仅实现 MVP 的四频道帖子浏览、详情与发帖；回复、点赞/收藏、搜索/置顶、AI 归类、知识卡、公共知识库、Lean 标注等均为【目标规则】，见 [产品设计与业务规则](../../../../product/product-design.md) 第 5.2 节。
+> 当前状态：四频道帖子、回复、**SuperMath AI 知识卡草稿、作者编辑/确认发布/退回、公共知识卡库、相似讨论关联与版本记录**已实现；点赞/收藏/举报/审核与 Lean 标注未实现。详见 [AI 联动实现说明](../../../../docs/supermath-ai-integration.md)。
 
 ## 1. 职责
 
@@ -17,9 +17,9 @@
 |---|---|
 | `router.py` | 蓝图 `knowledge_commons`，前缀 `/api/knowledge-commons`；三个路由均要求 `student` 角色（见下表） |
 | `schemas.py` | `ForumPostRequest`、`ForumChannelResponse`、`ForumPostResponse`、`ForumHomeResponse`、`ForumPostCreatedResponse` |
-| `service.py` | `KnowledgeCommonsService(db, learning_archive)`：频道定义、列表/详情读取、发帖与学习事件原子写入 |
-| `repository.py` | 接收 `conn` 的参数化 SQL：`list_forum_posts`、`get_forum_post`、`create_forum_post` |
-| 跨模块 | 构造注入 `LearningArchivePublicApi`（`app.modules.learning_archive.public`）；无对外 `public.py` |
+| `service.py` | `KnowledgeCommonsService(db, learning_archive, ai=None)`：频道、帖子/回复、AI 整理、作者编辑/确认/退回、公共检索；仅作者可触发整理/确认，未确认草稿不进入公共列表 |
+| `repository.py` | 帖子/回复、知识卡与版本快照、相似帖/已发布知识卡检索（参数化 SQL） |
+| 跨模块 | 注入 `LearningArchivePublicApi` 与 `SuperMathAiPublicApi`；对外 `public.py` 提供 `search_published_cards(query,limit)` 给交互研习 |
 
 ## 3. HTTP 接口（均需 student 角色）
 
@@ -28,10 +28,15 @@
 | GET | `/api/knowledge-commons/forum?channel=` | 可选频道过滤（不校验频道枚举，未知值返回空列表） | `{channels: ForumChannelResponse[], posts: ForumPostResponse[]}`，最多 20 条 |
 | GET | `/api/knowledge-commons/forum/post/<int:post_id>` | 路径参数正整数 | `ForumPostResponse`；不存在/非 published 抛 `ValueError("帖子不存在或已下架")` → 400 |
 | POST | `/api/knowledge-commons/forum/post` | `ForumPostRequest{title,content,channel,course}` | `{post_id}` |
+| POST | `/api/knowledge-commons/forum/post/<id>/reply` | `{content 1~2000}` | `{reply_id}`；递增 `reply_count` 并写 `forum_reply` 事件 |
+| POST | `/api/knowledge-commons/forum/post/<id>/organize` | 仅原作者 | 生成/更新待确认草稿，返回 `KnowledgeCardResponse` |
+| GET | `/api/knowledge-commons/cards?scope=public\|mine&keyword=&course=` | student | 公共库仅 published；mine 为本人全部状态 |
+| GET/PUT | `/api/knowledge-commons/cards/<id>` | 已发布/本人读取；PUT 仅原作者编辑并 +1 版本 | `KnowledgeCardResponse`（含 `source_refs/related_posts/revisions`） |
+| POST | `/api/knowledge-commons/cards/<id>/confirm\|reject` | 仅原作者 | 确认发布（`AUTHOR_CONFIRMED`）或退回（移出公共库） |
 
 ## 4. 数据所有权
 
-拥有 `forum_posts` 表：
+拥有 `forum_posts`、`forum_replies`、`knowledge_cards`、`knowledge_card_revisions` 表（后三张由迁移 0004 新增）：
 
 - `id`、`author_id BIGINT NULL`（FK users，ON DELETE SET NULL；种子官方示例帖作者为 NULL）、`channel VARCHAR(32)`、`course VARCHAR(64)`、`title VARCHAR(128)`、`content TEXT`、`status ENUM('draft','published','archived')`（默认 published）、`reply_count INT`（预留，当前无回复写入）、`created_at/updated_at`；
 - 索引：author/channel/status/created。

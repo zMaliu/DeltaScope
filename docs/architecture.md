@@ -3,6 +3,8 @@
 > 版本：2.0（模块化单体，按产品模块对齐）
 > 产品目标与业务规则见 [产品设计与业务规则](../product/product-design.md)；本文描述当前代码架构与演进边界。
 > 决策记录见 [ADR-0001](adr/ADR-0001-modular-monolith.md) ～ [ADR-0004](adr/ADR-0004-frontend-core-services-session.md)。
+>
+> **2026-12-23 实现更新**：SuperMath AI 编排/审计与三场景联动、个人错题库、交互研习会话已落地（迁移 0004）。本文较早章节中“interactive_study 501 骨架”“暂无 public.py”等表述为历史基线；当前以 [AI 联动实现说明](supermath-ai-integration.md) 与各模块 README 为准。
 
 ## 1. 架构目标与约束
 

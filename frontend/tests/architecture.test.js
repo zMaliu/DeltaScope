@@ -36,7 +36,7 @@ test("removed Veritas and visual pages stay removed", () => {
   assert.equal(fs.existsSync(path.join(MINI_PROGRAM, "pages/student/veritas")), false);
   assert.equal(fs.existsSync(path.join(MINI_PROGRAM, "pages/student/visual")), false);
   const appJson = JSON.parse(fs.readFileSync(path.join(MINI_PROGRAM, "app.json"), "utf8"));
-  assert.equal(appJson.pages.length, 18);
+  assert.equal(appJson.pages.length, 23);
   const learning = fs.readFileSync(path.join(MINI_PROGRAM, "pages/student/learning/index.wxml"), "utf8");
   assert.equal(/Veritas|goVisual|goVeritas/.test(learning), false);
 });

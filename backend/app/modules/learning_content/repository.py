@@ -46,3 +46,13 @@ def list_knowledge_nodes(conn: Any, course: str = "") -> List[Dict[str, Any]]:
         cursor.execute(sql, tuple(params))
         rows: List[Dict[str, Any]] = cursor.fetchall()
         return rows
+
+
+def get_knowledge_node(conn: Any, knowledge_point_id: int) -> Optional[Dict[str, Any]]:
+    sql = """
+    SELECT id, parent_id, course, name, description, difficulty, sort_order, status
+    FROM knowledge_nodes WHERE id = %s LIMIT 1
+    """
+    with conn.cursor() as cursor:
+        cursor.execute(sql, (knowledge_point_id,))
+        return cursor.fetchone()

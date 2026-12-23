@@ -31,18 +31,26 @@ class Container:
         self.db = Database(settings.db_config)
         self.token_service = TokenService.from_settings(settings)
 
-        # 已实现 MVP 业务模块
+        # 模块按组合根接线；周题与学习档案共享 AI 记忆，但不反向依赖 AI 实现细节。
         self.identity_access = IdentityAccessService(self.db, self.token_service, settings)
         self.weekly_practice = WeeklyPracticeService(self.db)
         self.learning_archive = LearningArchiveService(self.db, self.weekly_practice, self.identity_access)
-        self.knowledge_commons = KnowledgeCommonsService(self.db, self.learning_archive)
         self.learning_content = LearningContentService(self.db)
         self.media_upload = MediaUploadService(settings)
 
-        # SuperMath AI：用户/官方双通道 AI Provider 配置 + OpenAI 兼容 Chat（编排等目标待开发）
+        # SuperMath AI：用户/官方双通道 Provider、结构化任务编排与审计。
         self.supermath_ai = SuperMathAiService(self.db, settings)
-        # 交互研习：接口骨架（业务逻辑尚未实现，路由调用返回 501）
-        self.interactive_study = InteractiveStudyService()
+        self.weekly_practice.configure_ai(self.supermath_ai, self.learning_archive)
+        self.knowledge_commons = KnowledgeCommonsService(self.db, self.learning_archive, self.supermath_ai)
+        # 交互研习：三阶段引导，读取本人错题库与已发布知识卡。
+        self.interactive_study = InteractiveStudyService(
+            self.db,
+            self.supermath_ai,
+            self.learning_archive,
+            self.learning_content,
+            self.weekly_practice,
+            self.knowledge_commons,
+        )
 
     def blueprints(self) -> List[Blueprint]:
         weekly_practice_student, weekly_practice_teacher = create_weekly_practice_blueprints(

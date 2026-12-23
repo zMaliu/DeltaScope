@@ -1,0 +1,42 @@
+<view class="page-shell ai-hub">
+  <view class="hub-hero">
+    <view class="hero-orbit">✦</view>
+    <text class="hub-kicker">SUPERMATH AI</text>
+    <text class="hub-title">把每一次卡点，变成下一步</text>
+    <text class="hub-copy">统一调度周题复盘、讨论沉淀与交互研习，只使用你的学习记忆和已确认知识卡。</text>
+    <view class="hub-driver"><text class="driver-dot"></text><text>当前驱动：{{providerLabel}} · {{provider.model || provider.official_model || "待配置"}}</text></view>
+    <button class="hero-button" bindtap="goStudy">开始交互研习 →</button>
+  </view>
+  <view wx:if="{{provider.effective_source === 'none'}}" class="hub-warning"><text>尚未配置 AI 驱动。请到 AI 服务配置填写你的 API，或由管理员配置官方 API。</text><text class="warning-link" bindtap="goSettings">去配置 →</text></view>
+  <view wx:if="{{error}}" class="error-card"><text>{{error}}</text><button class="quiet-button" bindtap="loadOverview">重新加载</button></view>
+  <view wx:if="{{loading}}" class="loading-state">正在连接你的学习记忆…</view>
+  <block wx:else>
+    <view class="stat-grid"><view wx:for="{{stats}}" wx:key="label" class="stat-tile"><text class="stat-number">{{item.value}}</text><text class="stat-name">{{item.label}}</text></view></view>
+    <view class="hub-section">
+      <view class="section-head"><text class="section-title">三个学习场景</text><text class="section-kicker">AI 已联动</text></view>
+      <view class="scene-card weekly" bindtap="openWeeklyAction" role="button"><view class="scene-icon">∫</view><view class="scene-copy"><text class="scene-title">周题精练</text><text class="scene-desc">{{weekly ? weekly.title + " · " + weekly.statusLabel : "等待教师发布本周题目"}}</text><text class="scene-ai">开放期 AI 引导提示 · 提交后逐步骤复盘并归档错因</text></view><text class="scene-arrow">›</text></view>
+      <view class="scene-card commons" bindtap="goForum" role="button"><view class="scene-icon violet">?</view><view class="scene-copy"><text class="scene-title">智库共研</text><text class="scene-desc">回复讨论，AI 整理知识卡草稿</text><text class="scene-ai">仅作者确认后进入公共知识库，可被研习检索</text></view><text class="scene-arrow">›</text></view>
+      <view class="scene-card study" bindtap="goStudy" role="button"><view class="scene-icon gold">δ</view><view class="scene-copy"><text class="scene-title">交互研习</text><text class="scene-desc">理解问题 → 尝试求解 → 完成验证</text><text class="scene-ai">每次追问都参考你的个人错题与公共知识卡</text></view><text class="scene-arrow">›</text></view>
+    </view>
+    <view class="hub-section">
+      <view class="section-head"><text class="section-title">我的错题记忆</text><text class="section-link" bindtap="goLearning">学习档案 ›</text></view>
+      <view wx:if="{{!mistakes.length}}" class="memory-empty"><text class="empty-title">还没有 AI 归档的错题</text><text class="empty-copy">提交周题文字步骤或完成一次研习尝试后，错因会沉淀在这里。</text></view>
+      <view wx:for="{{mistakes}}" wx:key="id" class="memory-card">
+        <view class="memory-top"><text class="memory-tag">{{item.error_tag}}</text><text class="memory-count">出现 {{item.occurrence_count}} 次</text></view>
+        <text class="memory-kp">{{item.knowledge_point || "待归类"}} · {{item.confidenceLabel}} · {{item.statusLabel}}</text>
+        <text class="memory-detail">{{item.error_detail}}</text>
+        <view class="memory-foot"><text>{{item.source_scene === "weekly_practice" ? "来源：周题复盘" : "来源：交互研习"}}</text><text class="memory-action" wx:if="{{item.knowledge_point_id}}" bindtap="goStudy" data-kp="{{item.knowledge_point_id}}">针对它开始研习 →</text></view>
+      </view>
+    </view>
+    <view class="hub-section">
+      <view class="section-head"><text class="section-title">最近研习</text><text class="section-link" bindtap="goStudy">全部 / 新开 ›</text></view>
+      <view wx:if="{{!sessions.length}}" class="memory-empty"><text class="empty-copy">还没有研习记录，选一个知识点开始第一次三阶段引导。</text></view>
+      <view wx:for="{{sessions}}" wx:key="id" class="session-row" bindtap="resumeStudy" data-id="{{item.id}}" role="button"><view class="session-phase">{{item.phaseLabel}}</view><view class="session-main"><text class="session-topic">{{item.topic}}</text><text class="session-meta">{{item.statusLabel}} · {{item.updatedText}}</text></view><text class="scene-arrow">›</text></view>
+    </view>
+    <view class="hub-section">
+      <view class="section-head"><text class="section-title">公共知识库精选</text><text class="section-link" bindtap="goCards">全部知识卡 ›</text></view>
+      <view wx:if="{{!cards.length}}" class="memory-empty"><text class="empty-copy">尚无作者确认发布的知识卡。到智库共研发帖并邀请同学回复，再让 AI 整理草稿。</text></view>
+      <view wx:for="{{cards}}" wx:key="id" class="card-preview" bindtap="openCard" data-id="{{item.id}}" role="button"><text class="preview-course">{{item.course || "课程讨论"}} · v{{item.version}}</text><text class="preview-title">{{item.title}}</text><text class="preview-summary">{{item.summary}}</text></view>
+    </view>
+  </block>
+</view>

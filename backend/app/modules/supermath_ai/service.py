@@ -1,3 +1,6 @@
+import json
+import re
+import time
 from typing import Any, Dict, List, Optional
 
 from app.core.config import Settings
@@ -26,9 +29,12 @@ TASK_RULES = {
     "chat": "回答学生的学习问题，先说明思路与关键步骤，信息不足时先追问。",
     "explain": "给出候选讲解与推导步骤，指出前提、易错点和需要核对的地方。",
     "hint": "只给出当前步骤的追问或提示，不直接给出最终答案或完整解答链。",
-    "retrieve": "说明需要检索哪些依据（当前未接入 RAG，必须如实说明没有检索到个人记录）。",
+    "retrieve": "说明需要检索哪些依据，并仅使用上下文中真实提供的个人记录。",
     "organize": "把给定内容整理为结构化草稿，明确标注为 AI 整理、待确认，不冒充作者或教师结论。",
     "verify": "仅给出可检查的候选步骤与检查建议（当前未接入 Lean，不得声称已形式化验真）。",
+    "review": "对照题目复盘学生已提交的步骤，给出可追溯的反馈与错因候选。",
+    "guide": "根据当前阶段、学生步骤与真实检索依据，给出下一步引导。",
+    "summary": "总结本次研习的证据、仍待确认的错因与下一步建议，不夸大掌握程度。",
 }
 
 
@@ -36,11 +42,30 @@ def _mask_key_hint(hint: str) -> str:
     return ("••••" + hint) if hint else "••••"
 
 
-class SuperMathAiService:
-    """SuperMath AI API 驱动入口。
+def parse_json_object(content: str) -> Dict[str, Any]:
+    """Parse a JSON object from strict JSON or a single fenced model response."""
+    cleaned = (content or "").strip()
+    candidates: List[str] = [cleaned]
+    fenced = re.match(r"^```(?:json)?\s*(.*?)\s*```$", cleaned, flags=re.IGNORECASE | re.DOTALL)
+    if fenced:
+        candidates.insert(0, fenced.group(1).strip())
+    start, end = cleaned.find("{"), cleaned.rfind("}")
+    if start >= 0 and end > start:
+        candidates.append(cleaned[start : end + 1])
+    for candidate in candidates:
+        try:
+            parsed = json.loads(candidate)
+        except (TypeError, ValueError):
+            continue
+        if isinstance(parsed, dict):
+            return parsed
+    raise ApiError("AI 返回格式异常，请重试", status_code=502, code=502)
 
-    本迭代实现 AI Provider 配置（用户 API 优先、官方 API 兜底）与 OpenAI 兼容 Chat 调用；
-    完整任务编排、OCR/RAG/Lean 路由、验证状态管理、学习记忆回写等仍按产品模块文档分阶段落地。
+
+class SuperMathAiService:
+    """SuperMath AI 调度中枢：用户/官方 Provider + 结构化任务编排 + 审计。
+
+    未接入 Lean/OCR：所有模型输出保持 AI_GENERATED，只使用服务端真实提供的证据。
     """
 
     def __init__(
@@ -54,6 +79,7 @@ class SuperMathAiService:
         self._client = client or OpenAICompatibleClient(
             timeout_seconds=settings.ai_request_timeout,
             allow_private_base_url=settings.ai_allow_private_base_url,
+            trusted_hosts=tuple(sorted(settings.ai_trusted_hosts)),
         )
         self._secret = settings.ai_settings_secret or settings.token_secret
 
@@ -162,6 +188,45 @@ class SuperMathAiService:
         except UpstreamError as exc:
             raise ApiError(f"AI 服务调用失败：{exc}", status_code=502, code=502) from exc
 
+    def _write_task(
+        self,
+        user_id: int,
+        *,
+        scene: str,
+        task_type: str,
+        source_type: str,
+        source_id: Optional[int],
+        provider_source: str,
+        model: str,
+        status: str,
+        request_excerpt: str,
+        output_text: Optional[str] = None,
+        output_json: Optional[Dict[str, Any]] = None,
+        evidence: Optional[List[Dict[str, Any]]] = None,
+        error_message: str = "",
+        latency_ms: int = 0,
+    ) -> int:
+        with self._db.transaction() as conn:
+            return repo.insert_ai_task(
+                conn,
+                user_id,
+                scene,
+                task_type,
+                source_type,
+                source_id,
+                provider_source,
+                model,
+                "v1",
+                status,
+                "AI_GENERATED",
+                request_excerpt[:2000],
+                output_text,
+                output_json,
+                evidence or [],
+                error_message,
+                latency_ms,
+            )
+
     def test_provider(self, user_id: int) -> Dict[str, Any]:
         config = self._resolve_provider(user_id)
         messages = [
@@ -199,12 +264,43 @@ class SuperMathAiService:
 
     def chat(self, user_id: int, payload: Dict[str, Any]) -> Dict[str, Any]:
         request = AiChatRequest(**payload)
-        config = self._resolve_provider(user_id)
-        messages = [
-            {"role": "system", "content": self._build_system_prompt(request)},
-            {"role": "user", "content": request.prompt.strip()},
-        ]
-        content, latency_ms = self._call_provider(config, messages)
+        started = time.monotonic()
+        config: Optional[ProviderConfig] = None
+        try:
+            config = self._resolve_provider(user_id)
+            messages = [
+                {"role": "system", "content": self._build_system_prompt(request)},
+                {"role": "user", "content": request.prompt.strip()},
+            ]
+            content, latency_ms = self._call_provider(config, messages)
+        except ApiError as exc:
+            self._write_task(
+                user_id,
+                scene=request.scene,
+                task_type=request.task_type,
+                source_type="chat",
+                source_id=request.source_id,
+                provider_source=config.source if config else "",
+                model=config.model if config else "",
+                status="failed",
+                request_excerpt=request.prompt,
+                error_message=exc.message,
+                latency_ms=int((time.monotonic() - started) * 1000),
+            )
+            raise
+        self._write_task(
+            user_id,
+            scene=request.scene,
+            task_type=request.task_type,
+            source_type="chat",
+            source_id=request.source_id,
+            provider_source=config.source,
+            model=config.model,
+            status="succeeded",
+            request_excerpt=request.prompt,
+            output_text=content,
+            latency_ms=latency_ms,
+        )
         return {
             "content": content,
             "provider_source": config.source,
@@ -213,3 +309,92 @@ class SuperMathAiService:
             "evidence": [],
             "latency_ms": latency_ms,
         }
+
+    def run_task(
+        self,
+        user_id: int,
+        *,
+        scene: str,
+        task_type: str,
+        source_type: str = "",
+        source_id: Optional[int] = None,
+        system_prompt: str,
+        user_prompt: str,
+        expects_json: bool = True,
+        evidence: Optional[List[Dict[str, Any]]] = None,
+        max_tokens: Optional[int] = None,
+        request_excerpt: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        started = time.monotonic()
+        excerpt = request_excerpt if request_excerpt is not None else user_prompt
+        config: Optional[ProviderConfig] = None
+        try:
+            config = self._resolve_provider(user_id)
+            messages = [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ]
+            content, latency_ms = self._call_provider(config, messages, max_tokens=max_tokens)
+            parsed = parse_json_object(content) if expects_json else None
+        except ApiError as exc:
+            self._write_task(
+                user_id,
+                scene=scene,
+                task_type=task_type,
+                source_type=source_type,
+                source_id=source_id,
+                provider_source=config.source if config else "",
+                model=config.model if config else "",
+                status="failed",
+                request_excerpt=excerpt,
+                evidence=evidence,
+                error_message=exc.message,
+                latency_ms=int((time.monotonic() - started) * 1000),
+            )
+            raise
+        task_id = self._write_task(
+            user_id,
+            scene=scene,
+            task_type=task_type,
+            source_type=source_type,
+            source_id=source_id,
+            provider_source=config.source,
+            model=config.model,
+            status="succeeded",
+            request_excerpt=excerpt,
+            output_text=content,
+            output_json=parsed,
+            evidence=evidence,
+            latency_ms=latency_ms,
+        )
+        return {
+            "ok": True,
+            "data": parsed,
+            "content": content,
+            "provider_source": config.source,
+            "model": config.model,
+            "latency_ms": latency_ms,
+            "task_id": task_id,
+            "verification_status": "AI_GENERATED",
+            "evidence": evidence or [],
+        }
+
+    def get_latest_task(
+        self, user_id: int, scene: str, task_type: str, source_type: str, source_id: Optional[int]
+    ) -> Optional[Dict[str, Any]]:
+        with self._db.connection() as conn:
+            return repo.get_latest_ai_task(conn, user_id, scene, task_type, source_type, source_id)
+
+    def overview(self, user_id: int) -> Dict[str, Any]:
+        provider = self.get_provider_status(user_id)
+        with self._db.connection() as conn:
+            snapshot = repo.get_overview(conn, user_id)
+        snapshot["provider"] = {
+            "effective_source": provider["effective_source"],
+            "official_available": provider["official_available"],
+            "official_model": provider["official_model"],
+            "model": provider["model"],
+            "user_configured": provider["user_configured"],
+            "policy": provider["policy"],
+        }
+        return snapshot

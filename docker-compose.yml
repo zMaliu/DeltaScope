@@ -21,6 +21,9 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+    env_file:
+      - path: ./backend/.env
+        required: false
     command: ["sh", "-c", "python manage.py setup && python main.py"]
     environment:
       APP_ENV: development

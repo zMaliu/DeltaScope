@@ -1,5 +1,5 @@
 from decimal import Decimal
-from typing import Any, Dict, List, Protocol
+from typing import Any, Dict, List, Optional, Protocol
 
 
 class WeeklyPracticePublicApi(Protocol):
@@ -8,3 +8,5 @@ class WeeklyPracticePublicApi(Protocol):
     def get_weekly_graded_summary(self) -> List[Dict[str, Any]]: ...
 
     def get_total_score_map(self) -> Dict[int, Decimal]: ...
+
+    def get_question_by_id(self, question_id: int) -> Optional[Dict[str, Any]]: ...

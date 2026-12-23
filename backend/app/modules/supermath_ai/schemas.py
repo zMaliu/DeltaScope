@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field, validator
 
@@ -73,3 +73,12 @@ class AiChatResponse(BaseModel):
     verification_status: str = "AI_GENERATED"
     evidence: List[str] = Field(default_factory=list)
     latency_ms: int
+
+
+class AiOverviewResponse(BaseModel):
+    provider: Dict[str, Any]
+    weekly: Dict[str, Any]
+    mistakes: List[Dict[str, Any]]
+    sessions: List[Dict[str, Any]]
+    cards: List[Dict[str, Any]]
+    stats: Dict[str, int]
