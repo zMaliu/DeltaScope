@@ -7,6 +7,7 @@
 ### 产品与文档
 
 - 产品设计与业务规则升级到 v2.0：SuperMath AI 为全局中枢，连接周题精练、智库共研、交互研习，补充验证状态模型、个人学习档案/错题库闭环、目标与 MVP 差距及 20 项待确认问题。
+- 产品文档调整：`product/modules/identity-access.md` 移除原 3.2 目标页面/流程扩展与 4.6 目标课程—教学班—成员与数据范围，后续小节重排为 4.6/4.7；新增 `product/development-status.xlsx` 开发状态总表（使用说明/模块总览/功能清单 138 项/迭代计划/字典/变更记录，含下拉校验、条件格式、命名范围与 COUNTIF/COUNTIFS 自动统计），并同步产品/根/工程文档入口与维护规范。
 - 前后端按产品模块重新对齐：后端 `app/modules/` 改名为 `identity_access / weekly_practice / knowledge_commons / learning_content / learning_archive / media_upload`，新增 `supermath_ai / interactive_study` 接口骨架（认证+参数校验后返回 501）；Service/Protocol/Blueprint 名称与模块一致；API 路径统一为 `/api/<产品模块 slug>/...`（如 `/api/identity-access`、`/api/weekly-practice/student`、`/api/learning-archive`、`/api/media-upload`）；前端 `services/` 改为 8 个同名 kebab-case 文件（含 `supermath-ai.js`、`interactive-study.js` 目标封装），所有页面 import 与调用同步；`docs/api-contract.md` v2.0、架构/测试/模块 README 与 PR 模板同步；新增骨架接口 HTTP 契约测试。
 - 新增 `product/modules/` 8 份模块详细设计工作稿（SuperMath AI、周题精练、智库共研、交互研习、学习档案与学情洞察、身份课程与权限、学习内容与知识图谱、图片上传与访问），统一按“模块定位—场景—页面大概结构—功能详解（流程框架+详解）—验收标准”撰写，并同步模块索引、产品/根/工程文档中心、前后端与各后端模块 README 链接。
 - 目录规范化：`docs/product-design.md` 迁至 `product/product-design.md`；新增 `product/` 产品设计工作区（README、`modules/` 索引与模板、`reference/` 原始材料）；原 `teamdocx/` 并入 `product/reference/`；`docs/decisions/` 更名为 `docs/adr/`。
