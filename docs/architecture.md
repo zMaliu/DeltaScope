@@ -37,7 +37,8 @@
 │   ├─ learning_content  路由 → LearningContentService → repository          │
 │   ├─ learning_archive  路由 → LearningArchiveService → repository          │
 │   ├─ media_upload      路由 → MediaUploadService（文件系统存储）           │
-│   ├─ supermath_ai      接口骨架（501，规划中的 AI/Agent 编排）             │
+│   ├─ supermath_ai      AI API 驱动入口（Provider 配置/加密/Chat）；编排/OCR/ │
+│   │                    RAG/Lean/验证状态为目标                             │
 │   └─ interactive_study 接口骨架（501，规划中的交互研习）                   │
 │                                                                    │
 │  core/：Settings、Database/UnitOfWork、errors、http、auth、clock、  │
@@ -100,7 +101,7 @@ backend/
 
 ### 3.2 组合根与依赖注入
 
-`Container(settings)` 手工装配全部对象：`Database`、`TokenService`、六个已实现模块的 service（`identity_access / weekly_practice / knowledge_commons / learning_content / learning_archive / media_upload`）以及两个目标模块骨架 `SuperMathAiService / InteractiveStudyService`，并通过 `blueprints()` 为每个 service 构造路由闭包（骨架路由返回 501）。`create_app(settings=None, container=None)` 只负责注册蓝图、请求钩子、错误处理器和健康检查；测试可以传入自定义 `Settings` 与 `Container`，或直接替换容器内 service 方法。不引入 DI 框架。
+`Container(settings)` 手工装配全部对象：`Database`、`TokenService`、六个业务模块 service（`identity_access / weekly_practice / knowledge_commons / learning_content / learning_archive / media_upload`）、已实现 AI 驱动入口的 `SuperMathAiService(db, settings)` 与仍为骨架的 `InteractiveStudyService`，并通过 `blueprints()` 为每个 service 构造路由闭包（仅交互研习骨架路由返回 501）。`create_app(settings=None, container=None)` 只负责注册蓝图、请求钩子、错误处理器和健康检查；测试可以传入自定义 `Settings` 与 `Container`，或直接替换容器内 service 方法。不引入 DI 框架。
 
 ## 4. 业务模块与数据所有权
 
@@ -112,7 +113,7 @@ backend/
 | `learning_content` | 资源中心/详情、知识图谱 | `learning_resources`、`knowledge_nodes` | 无 | `/api/learning-content` |
 | `learning_archive` | 学习事件写入与计数、学情看板、排行榜读模型组合 | `learning_events` | `LearningArchivePublicApi.record_activity(..., conn=None)` | `/api/learning-archive` |
 | `media_upload` | 上传校验/保存、文件访问 | 无（文件系统 `UPLOADS_DIR`） | 无 | `/api/media-upload`、`/uploads/<path>` |
-| `supermath_ai` | 目标：AI 任务路由/工具调度/验证状态/学习记忆；**当前仅接口骨架（501）** | 目标表未建 | 暂无 | `/api/supermath-ai` |
+| `supermath_ai` | **已实现**用户/官方双通道 AI Provider 配置、密钥加密/掩码、连接测试与 OpenAI 兼容 Chat 调用入口；目标：任务路由/OCR/RAG/Lean/逐步骤验证状态/学习记忆回写 | `user_ai_settings` | 暂无（后续按需增加） | `/api/supermath-ai`（`/provider*`、`/chat`） |
 | `interactive_study` | 目标：三阶段交互研习会话/步骤/完成；**当前仅接口骨架（501）** | 目标表未建 | 暂无 | `/api/interactive-study` |
 
 ### 4.1 依赖方向
@@ -127,7 +128,8 @@ identity_access ◀── weekly_practice ◀── learning_archive ◀── k
 
 learning_content：仅依赖 core（无跨模块依赖）
 media_upload：仅依赖 core（Settings/文件系统）
-supermath_ai、interactive_study：接口骨架，无运行时依赖；目标实现时只通过各模块 public Protocol 协作
+supermath_ai：内部依赖 core/Database/Settings 与自有 client/crypto/repository（已实现 AI 驱动入口）；目标编排能力经 public Protocol 读取其他模块
+interactive_study：接口骨架，无运行时依赖；目标实现时只通过各模块 public Protocol 协作
 ```
 
 - `learning_archive` 通过 `weekly_practice.public.WeeklyPracticePublicApi` 与 `identity_access.public.IdentityAccessPublicApi` **在应用层组合读模型**，不跨模块 JOIN 业务表。
@@ -142,7 +144,7 @@ supermath_ai、interactive_study：接口骨架，无运行时依赖；目标实
 4. 路由只做 HTTP 解析、权限、DTO 响应；禁止 SQL/文件写入业务。
 5. Service 拥有事务边界；Repository 只接收 `conn` 并执行 SQL，不提交事务、不写业务规则。
 6. 一个业务概念只能有一个模块写入；派生分数由 `weekly_practice` 维护在 `student_scores` 投影，身份模块 `users` 不存储 `total_score`。
-7. 新的外部依赖应放在 `core` 能力或对应模块的适配层；不提前预留未使用接口。唯一例外是 `supermath_ai`、`interactive_study` 两个已评审的目标模块接口骨架：路由经认证/校验后返回 501，不伪造业务结果。
+7. 新的外部依赖应放在 `core` 能力或对应模块的适配层；不提前预留未使用接口。`supermath_ai` 已实现 AI Provider 配置与 OpenAI 兼容 Chat 入口（用户 API 优先/官方兜底、Key 加密）；`interactive_study` 仍为已评审的目标模块接口骨架：路由经认证/校验后返回 501，不伪造业务结果。
 8. 后端模块名 = 产品模块 slug 的 snake_case；API 前缀 `/api/<产品模块 slug>`；前端 `services/<产品模块 slug>.js` 一一对应。
 
 ## 5. 请求处理流程
@@ -181,11 +183,12 @@ HTTP POST /api/weekly-practice/teacher/submission/grade (Bearer teacher token)
 | `knowledge_nodes` | learning_content | 自引用 parent_id 外键、课程、难度、状态 |
 | `forum_posts` | knowledge_commons | 作者可空（官方示例帖为 NULL）、频道、内容、状态、reply_count；FK author_id→users ON DELETE SET NULL |
 | `learning_events` | learning_archive | 行为事件：user_id、event_type、target_type、target_id、metadata JSON、created_at；FK→users ON DELETE CASCADE |
+| `user_ai_settings` | supermath_ai | 用户个人 AI 驱动配置：user_id PK、base_url、api_key_encrypted、api_key_hint、model、enabled、时间戳；FK→users ON DELETE CASCADE（迁移 0003） |
 
 ### 6.2 迁移与约束
 
 - Schema 唯一来源为 [backend/migrations](../backend/migrations)；Alembic 版本表为 `alembic_version`。
-- `0001_initial_schema` 创建全部表、外键与索引；`0002_seed_content` 幂等写入 3 条资源、2 条示例帖、5 个知识节点。
+- `0001_initial_schema` 创建基础表、外键与索引；`0002_seed_content` 幂等写入 3 条资源、2 条示例帖、5 个知识节点；`0003_user_ai_settings` 创建用户 AI 驱动配置表（API Key 加密存储）。
 - 可重复执行 `python manage.py migrate`；新增表结构变更必须创建新 revision，不修改已发布迁移历史。
 - Schema 定义仅保存在 Alembic revision 中，命令说明见 [database/README.md](../database/README.md)。
 
@@ -240,7 +243,8 @@ frontend/miniprogram/
 | 既有模块新增用例 | 在所属模块增加请求/响应 DTO、service 用例、repository SQL、路由与测试，不改其他模块内部 |
 | 论坛回复/知识卡/内容审核 | 在 `knowledge_commons` 模块新增表与用例，新增适配器封装内容安全服务 |
 | 资源附件/视频 | `learning_content` 扩展模型，`media_upload` 增加存储方法或适配器 |
-| SuperMath AI / 交互研习实现 | 按 `product/modules/supermath-ai.md`、`interactive-study.md` 将 `supermath_ai`/`interactive_study` 骨架中的 501 占位替换为真实 Service/Repository；按需新增 `public.py` Protocol 与数据表 |
+| SuperMath AI 后续能力 | 在 `supermath_ai` 内扩展编排、OCR/RAG/Lean、验证状态与学习记忆；通过 `public.py` Protocol 读取其他模块，不跨模块写表；新增外部供应商经适配器注入 |
+| 交互研习实现 | 按 `product/modules/interactive-study.md` 将 `interactive_study` 骨架中的 501 占位替换为真实 Service/Repository/会话表；复用 `supermath_ai` 的 AI 调用入口或独立模型适配器 |
 | 外部第三方（短信/对象存储/通知等） | 在 core 或所属模块通过显式适配器注入 Container；不提前预留未使用接口 |
 | 数据模型变更 | 新增 Alembic revision，更新模块 repository/模型与集成测试 |
 | 前端新页面 | 页面仅调用对应 `services/*`，路由/角色/频道常量集中在 `core/constants` |

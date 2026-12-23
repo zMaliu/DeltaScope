@@ -14,3 +14,4 @@
 .menu-title { font-size: 28rpx; color: #425b3e; }
 .sheet-close { padding: 4rpx 12rpx; color: #6c795f; }
 .sheet-mask { overflow: hidden; }
+.menu-icon.ai { color: #2b7a6d; background: #dff1e9; font-size: 27rpx; }

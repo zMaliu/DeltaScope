@@ -287,3 +287,61 @@ def test_full_business_flow(integration):
     token = TokenService.from_settings(settings).create_token({"user_id": 1, "role": "admin"})
     assert token
     assert Path(settings.uploads_dir).exists()
+
+
+def test_ai_provider_settings_flow(integration):
+    app, settings = integration
+    client = app.test_client()
+    student = _data(
+        client.post(
+            "/api/identity-access/auth/register",
+            json={"phone": _phone(), "password": "strong-pass-ai", "role": "student"},
+        )
+    )
+    headers = _auth(student["token"])
+    fallback = "official" if (settings.ai_official_api_key and settings.ai_official_model) else "none"
+    initial = _data(client.get("/api/supermath-ai/provider", headers=headers))
+    assert initial["effective_source"] == fallback and initial["user_configured"] is False
+    saved = _data(
+        client.put(
+            "/api/supermath-ai/provider",
+            json={
+                "base_url": "https://api.deepseek.com/v1/",
+                "api_key": "sk-integration-12345678",
+                "model": "deepseek-chat",
+                "enabled": True,
+            },
+            headers=headers,
+        )
+    )
+    assert saved["effective_source"] == "user" and saved["user_configured"] is True
+    assert saved["base_url"] == "https://api.deepseek.com/v1" and saved["api_key_masked"] == "••••5678"
+    assert "sk-integration-12345678" not in str(saved)
+    updated = _data(
+        client.put(
+            "/api/supermath-ai/provider",
+            json={
+                "base_url": "https://api.deepseek.com/v1",
+                "api_key": "",
+                "model": "deepseek-reasoner",
+                "enabled": True,
+            },
+            headers=headers,
+        )
+    )
+    assert updated["model"] == "deepseek-reasoner" and updated["api_key_masked"] == "••••5678"
+    disabled = _data(
+        client.put(
+            "/api/supermath-ai/provider",
+            json={
+                "base_url": "https://api.deepseek.com/v1",
+                "api_key": "",
+                "model": "deepseek-reasoner",
+                "enabled": False,
+            },
+            headers=headers,
+        )
+    )
+    assert disabled["effective_source"] == fallback and disabled["user_enabled"] is False
+    deleted = _data(client.delete("/api/supermath-ai/provider", headers=headers))
+    assert deleted["user_configured"] is False and deleted["effective_source"] == fallback

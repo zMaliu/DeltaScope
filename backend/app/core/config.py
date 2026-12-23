@@ -46,6 +46,13 @@ class Settings:
     token_secret: str = ""
     token_expires_in: int = 604800
 
+    ai_official_base_url: str = "https://api.openai.com/v1"
+    ai_official_api_key: str = ""
+    ai_official_model: str = ""
+    ai_request_timeout: int = 30
+    ai_allow_private_base_url: bool = False
+    ai_settings_secret: str = ""
+
     max_upload_mb: int = 5
     allowed_upload_extensions: FrozenSet[str] = frozenset({".jpg", ".jpeg", ".png", ".webp"})
     uploads_dir: str = str(Path(BASE_DIR) / "uploads")
@@ -104,6 +111,12 @@ class Settings:
             teacher_auth_code=os.getenv("TEACHER_AUTH_CODE", "" if is_production else "gdutmath"),
             token_secret=token_secret,
             token_expires_in=_env_int("TOKEN_EXPIRES_IN", 604800),
+            ai_official_base_url=os.getenv("AI_OFFICIAL_BASE_URL", "").strip() or "https://api.openai.com/v1",
+            ai_official_api_key=os.getenv("AI_OFFICIAL_API_KEY", "").strip(),
+            ai_official_model=os.getenv("AI_OFFICIAL_MODEL", "").strip(),
+            ai_request_timeout=_env_int("AI_REQUEST_TIMEOUT", 30),
+            ai_allow_private_base_url=_env_bool("AI_ALLOW_PRIVATE_BASE_URL", False),
+            ai_settings_secret=os.getenv("AI_SETTINGS_SECRET", ""),
             max_upload_mb=_env_int("MAX_UPLOAD_MB", 5),
             allowed_upload_extensions=extensions,
             uploads_dir=uploads_dir,

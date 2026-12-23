@@ -62,6 +62,9 @@ python main.py          # 默认 127.0.0.1:5051
 | `ADMIN_PASSWORD` / `ADMIN_ACCOUNT` | 必须提供随机强密码；仅在首次 bootstrap 生效，禁止使用开发默认值 |
 | `TEACHER_AUTH_CODE` | 必须提供非默认值 |
 | `FLASK_DEBUG` | 必须 false（否则生产校验失败） |
+| `AI_OFFICIAL_BASE_URL/AI_OFFICIAL_API_KEY/AI_OFFICIAL_MODEL` | 建议配置官方 OpenAI 兼容 API（用户未配置/关闭个人 API 时兜底）；官方 Key 仅存服务端环境变量，不下发前端 |
+| `AI_SETTINGS_SECRET` | 用户个人 API Key 的 Fernet 加密密钥；生产建议显式配置强随机值（未配置时由 `TOKEN_SECRET` 派生；轮换会使旧密文不可解密） |
+| `AI_ALLOW_PRIVATE_BASE_URL` | 生产默认 false（拒绝 HTTP 与内网/回环地址，防 SSRF）；仅可信本地/自建模型部署才开启 |
 | 网络 | 仅反向代理暴露 HTTPS 443；MySQL 与后端内网监听，不对公网开放 |
 | 小程序 | 配置 HTTPS 合法请求/上传域名；`core/config.js` 的 `BASE_URL` 改为正式 API 域名 |
 | 备份 | 定时备份 `mysql_data`（mysqldump/物理备份）与 `uploads_data`，并定期实际恢复演练 |

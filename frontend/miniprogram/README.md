@@ -12,7 +12,7 @@
 | 请求/Bearer/错误/401 | `core/request.js` |
 | 登录态/角色守卫 | `core/session.js`、`core/page-guard.js` |
 | 接口封装 | `services/*.js`（identity-access / weekly-practice / knowledge-commons / learning-content / learning-archive / media-upload / supermath-ai / interactive-study） |
-| 页面 | `pages/{auth,user,admin,student,teacher}/.../index.{js,json,wxml,wxss}`（17 页） |
+| 页面 | `pages/{auth,user,admin,student,teacher}/.../index.{js,json,wxml,wxss}`（18 页，含 `pages/user/ai-settings` AI 服务配置） |
 | 卡片/分列/搜索/模板 | `presenters/feed.js`、`templates/feed.wxml` |
 | 样式/日期/静态资源 | `styles/`、`utils/date.js`、`assets/` |
 
@@ -22,7 +22,7 @@
 miniprogram/
 ├── app.js / app.json / app.wxss / sitemap.json / project.config.json（private 配置不入库）
 ├── core/ · services/ · presenters/ · utils/
-├── pages/ auth/{login,register} user/{profile,info} admin/permission
+├── pages/ auth/{login,register} user/{profile,info,ai-settings} admin/permission
 │          student/{hall,submit,ranking,forum,compose,graph,resources,learning,note} teacher/{list,detail,publish}
 ├── components/app-nav/（全局角色导航组件，custom-tab-bar 复用）
 ├── custom-tab-bar/ · templates/feed.wxml · styles/ · assets/

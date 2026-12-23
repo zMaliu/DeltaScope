@@ -13,7 +13,7 @@
 | `learning_content` | 学习内容与知识图谱（learning-content） | MVP 已实现（目录/节点） | `learning_resources`、`knowledge_nodes` | `/api/learning-content` | 无 | [README](learning_content/README.md) |
 | `learning_archive` | 学习档案与学情洞察（learning-archive） | MVP 部分实现（看板/排行） | `learning_events` | `/api/learning-archive` | `LearningArchivePublicApi.record_activity(..., conn=None)` | [README](learning_archive/README.md) |
 | `media_upload` | 图片上传与访问（media-upload） | MVP 已实现（上传/读取） | `UPLOADS_DIR` 文件（无表） | `/api/media-upload`、`/uploads/*` | 无 | [README](media_upload/README.md) |
-| `supermath_ai` | SuperMath AI 智能中枢（supermath-ai） | **接口骨架（501）** | 目标：AI 任务/学习记忆等（未建表） | `/api/supermath-ai` | 暂无（后续按需增加） | [README](supermath_ai/README.md) |
+| `supermath_ai` | SuperMath AI 智能中枢（supermath-ai） | **API 驱动入口已实现**（Provider 配置/加密/Chat）；编排/OCR/RAG/Lean/验证/记忆为目标 | `user_ai_settings`（用户 AI 配置，Key 加密） | `/api/supermath-ai`（`/provider*`、`/chat`） | 暂无（目标实现时按需增加） | [README](supermath_ai/README.md) |
 | `interactive_study` | 交互研习（interactive-study） | **接口骨架（501）** | 目标：会话/步骤等（未建表） | `/api/interactive-study` | 暂无（后续按需增加） | [README](interactive_study/README.md) |
 
 ## 2. 依赖方向（无环）
@@ -27,14 +27,15 @@ identity_access ◀── weekly_practice ◀── learning_archive ◀── k
        └────────────────────────────────────┘
 learning_content：仅依赖 core（无跨模块依赖）
 media_upload：仅依赖 core（Settings / 文件系统）
-supermath_ai（骨架）：目标由 SuperMath AI 调度三场景；实现时通过 public Protocol 读取档案/周题/知识库，不跨模块写表
+supermath_ai（已实现 AI API 驱动入口）：内部依赖 core/Database/Settings 与自有 client/crypto/repository；目标编排能力实现时通过 public Protocol 读取档案/周题/知识库，不跨模块写表
 interactive_study（骨架）：目标依赖 learning_archive / learning_content / supermath_ai 的公开接口与 AI 能力
 ```
 
 - `learning_archive` 构造注入 `WeeklyPracticePublicApi`、`IdentityAccessPublicApi`，在应用层组合排行榜/看板读模型，不跨模块 JOIN。
 - `knowledge_commons` 发布帖子时在同一事务内调用 `learning_archive.record_activity(..., conn=conn)` 写学习事件。
 - `weekly_practice` 数据表有外键引用 `users`（identity_access），代码层不导入 identity_access 模块。
-- `supermath_ai`、`interactive_study` 当前为接口骨架：`router.py` 做认证/参数校验后调用 service 占位方法抛出 `NotImplementedError`，由全局错误处理器映射 HTTP 501；不访问数据库、不调用 AI。
+- `supermath_ai` 已实现用户/官方双通道 AI Provider 配置（`GET/PUT/DELETE /provider`）、连接测试（`POST /provider/test`）与 `POST /chat`（OpenAI 兼容调用，返回 `AI_GENERATED`）；API Key 加密存于 `user_ai_settings`，不回显明文。
+- `interactive_study` 当前为接口骨架：`router.py` 做认证/参数校验后调用 service 占位方法抛出 `NotImplementedError`，由全局错误处理器映射 HTTP 501；不访问数据库、不调用 AI。
 
 ## 3. 强制规则（`backend/tests/test_architecture.py` 部分守护）
 

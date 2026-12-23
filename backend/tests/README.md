@@ -25,9 +25,11 @@ python -m pytest --cov=app --cov-report=term-missing
 | `test_weekly_practice_service.py` | Service 单测 | 出题校验、提交规则、批改/重批差值、满分/缺记录拒绝、Service 不内联 SQL 断言 |
 | `test_learning_archive_service.py` | Service 单测 | 排行榜组合排序/缺省、看板 stats/固定维度、`record_activity` 复用调用方 conn |
 | `test_media_upload_service.py` | Service/HTTP 单测 | 保存上传、拒绝空/超限/非法扩展名、路径安全、HTTP 上传与读取 |
-| `test_http_contract.py` | HTTP 契约 | Flask test client + 真实 router/容器、替换 service 边界：认证/角色、Pydantic 入参校验、统一响应/错误包、DTO 序列化 |
+| `test_supermath_ai_service.py` | Service 单测 | AI Provider 加密保存/掩码/留空保留密钥、URL/私网校验、用户→官方→none 优先级、测试连接、Chat 提示词与 `AI_GENERATED`、502/503/504 错误映射 |
+| `test_supermath_ai_client.py` | Client 单测 | Base URL 规范化、内网/回环主机拦截、OpenAI 兼容 `/chat/completions` 请求与 Bearer 头、HTTP 401/超时/非法响应错误映射 |
+| `test_http_contract.py` | HTTP 契约 | Flask test client + 真实 router/容器、替换 service 边界：认证/角色、Pydantic 入参校验、统一响应/错误包、DTO 序列化；AI Provider/测试/Chat 路由与 Key 不回显；交互研习 501 骨架 |
 | `test_architecture.py` | 静态架构守护 | AST 导入检查：遗留目录已移除、core 不导入 modules、跨模块仅 public、service 不导入其他模块内部 |
-| `test_integration_mysql.py` | MySQL 集成（`RUN_DB_TESTS=1`） | 从空库迁移两次验证幂等、bootstrap-admin、注册/重复 409/登录/教师认证、出题/当前题/提交/重复/结果/待批改/详情/批改/重批/排行、资料、发帖/列表/详情/看板、资源/图谱、管理员搜索/授予/撤销、上传/读取 |
+| `test_integration_mysql.py` | MySQL 集成（`RUN_DB_TESTS=1`） | 从空库迁移两次验证幂等、bootstrap-admin、注册/重复 409/登录/教师认证、出题/当前题/提交/重复/结果/待批改/详情/批改/重批/排行、资料、发帖/列表/详情/看板、资源/图谱、管理员搜索/授予/撤销、上传/读取、用户 AI Provider 配置保存/更新/关闭/删除（Key 不回显） |
 
 ## 3. 编写约定
 

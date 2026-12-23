@@ -81,6 +81,9 @@ Page({
   goEditProfile() {
     wx.navigateTo({ url: `${ROUTES.PROFILE}?edit=1` });
   },
+  goAiSettings() {
+    wx.navigateTo({ url: ROUTES.USER_AI_SETTINGS });
+  },
   certifyTeacher() {
     this.setNavHidden(true);
     this.setData({ certOpen: true, certCode: "", certError: "" });

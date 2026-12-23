@@ -4,6 +4,13 @@
 
 ## [Unreleased] - 2026-12-23
 
+### 新增功能
+
+- **AI API 驱动入口（用户 API 优先 / 官方 API 兜底）**：`supermath_ai` 模块实现用户 OpenAI 兼容 API 配置（`GET/PUT/DELETE /api/supermath-ai/provider`）、连接测试（`POST /provider/test`）与通用 Chat 调用（`POST /chat`）；用户配置优先，未配置/关闭/不可解密时回退官方 API（`AI_OFFICIAL_*`），均未配置返回 503；上游失败/超时映射 502/504。
+- **密钥与调用安全**：用户 API Key 经 Fernet 加密存入 `user_ai_settings`（迁移 `0003_user_ai_settings`），接口只返回掩码；默认强制 HTTPS、解析域名拒绝内网/回环/保留地址、禁止重定向、限制响应大小，`AI_ALLOW_PRIVATE_BASE_URL=true` 才允许可信本地/自建模型；官方 Key 仅存服务端环境变量。
+- **小程序配置页**：新增 `pages/user/ai-settings`（我的 → AI 服务配置），展示当前驱动/官方可用性/我的配置掩码，支持保存/启用开关/清除/测试连接；`services/supermath-ai.js` 封装 Provider/Chat 接口；当前输出固定 `AI_GENERATED`（未验证）。
+- **文档与台账**：更新 `product/product-design.md`（4.8 AI API 驱动入口）及 `supermath-ai.md`、接口契约 v2.0、架构/前后端/测试/部署文档；`development-status.xlsx` 升级 v1.1（144 项功能、SM 模块 17 项反映实现状态）；新增后端 AI Provider/Client/HTTP 契约测试（54 passed, 2 skipped 基线）。
+
 ### 产品与文档
 
 - 产品设计与业务规则升级到 v2.0：SuperMath AI 为全局中枢，连接周题精练、智库共研、交互研习，补充验证状态模型、个人学习档案/错题库闭环、目标与 MVP 差距及 20 项待确认问题。

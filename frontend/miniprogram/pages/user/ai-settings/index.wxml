@@ -1,0 +1,55 @@
+<view class="page-shell ai-settings-page">
+  <view class="ai-settings-header">
+    <text class="ai-kicker">SUPERMATH AI</text>
+    <text class="ai-title">AI 服务配置</text>
+    <text class="ai-subtitle">填写你的 API 后，全小程序 AI 服务优先由你的 API 驱动；未配置或关闭时回退官方 API。</text>
+  </view>
+  <view wx:if="{{loading}}" class="loading-state">正在读取 AI 服务配置…</view>
+  <block wx:else>
+    <view class="card session-card">
+      <view class="card-head">
+        <text class="card-title">当前驱动</text>
+        <text class="driver-badge {{status.effective_source}}">{{effectiveLabel}}</text>
+      </view>
+      <view class="info-row"><text>官方 API</text><text>{{status.official_available ? '已配置（' + status.official_model + '）' : '未配置'}}</text></view>
+      <view wx:if="{{status.user_configured}}" class="info-row"><text>我的 API 模型</text><text>{{status.model || '—'}}</text></view>
+      <view wx:if="{{status.user_configured}}" class="info-row"><text>Base URL</text><text class="break">{{status.base_url}}</text></view>
+      <view wx:if="{{status.user_configured}}" class="info-row"><text>API Key</text><text>{{status.api_key_masked}}</text></view>
+      <view class="policy-note">优先级：我的 API（启用时）→ 官方 API。我的 API 调用失败不会自动切到官方，请检查配置后重试。</view>
+    </view>
+    <view class="card form-card">
+      <text class="card-title">我的 API（OpenAI 兼容）</text>
+      <text class="field-label">API Base URL</text>
+      <input class="input" maxlength="512" placeholder="https://api.deepseek.com/v1" value="{{baseUrl}}" bindinput="onBaseUrlInput" />
+      <text class="field-label">API Key</text>
+      <view class="key-wrap">
+        <input class="input key-input" password="{{!showKey}}" maxlength="512" placeholder="{{status.user_configured ? '已保存（' + status.api_key_masked + '），留空保持不变' : '请输入 API Key'}}" value="{{apiKey}}" bindinput="onApiKeyInput" />
+        <text class="key-toggle" bindtap="toggleShowKey">{{showKey ? '隐藏' : '显示'}}</text>
+      </view>
+      <text class="field-hint">API Key 仅提交到后端加密保存，页面不回显明文；留空表示保留已保存的密钥。</text>
+      <text class="field-label">模型名称</text>
+      <input class="input" maxlength="128" placeholder="如 deepseek-chat / gpt-4o-mini" value="{{model}}" bindinput="onModelInput" />
+      <view class="switch-row">
+        <view class="switch-copy"><text class="switch-title">启用我的 API</text><text class="switch-desc">关闭后所有 AI 服务回退官方 API</text></view>
+        <switch checked="{{enabled}}" color="#4b8067" bindchange="onEnabledChange" />
+      </view>
+      <text wx:if="{{error}}" class="form-error" role="alert">{{error}}</text>
+      <button class="btn-primary" loading="{{saving}}" disabled="{{saving || testing}}" bindtap="saveProvider">保存配置</button>
+      <view class="secondary-actions">
+        <button class="quiet-btn" loading="{{testing}}" disabled="{{testing || saving}}" bindtap="testProvider">测试当前驱动</button>
+        <button wx:if="{{status.user_configured}}" class="quiet-btn danger" disabled="{{saving || testing}}" bindtap="clearProvider">清除我的配置</button>
+      </view>
+      <view wx:if="{{testResult}}" class="test-result">
+        <text class="test-title">✓ 连接成功（{{testSourceLabel}} · {{testResult.model}}）</text>
+        <text class="test-copy">延迟 {{testResult.latency_ms}} ms · 返回：{{testResult.reply_preview}}</text>
+      </view>
+    </view>
+    <view class="card safety-card">
+      <text class="card-title">安全与说明</text>
+      <text class="safety-item">• API Key 由后端加密存储，查询仅返回脱敏掩码；请勿在公共设备保存。</text>
+      <text class="safety-item">• Base URL 需为 HTTPS；管理员为本地/自建模型开启 AI_ALLOW_PRIVATE_BASE_URL 后方可使用本地地址。</text>
+      <text class="safety-item">• 官方 API 由部署环境变量 AI_OFFICIAL_* 配置；管理员未配置时仅能使用个人 API。</text>
+      <text class="safety-item">• 当前 AI 输出均为未验证候选内容（AI_GENERATED），请结合题目与教师反馈判断。</text>
+    </view>
+  </block>
+</view>

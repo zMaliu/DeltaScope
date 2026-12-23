@@ -4,7 +4,7 @@
 
 | 层级 | 后端位置/工具 | 前端位置/工具 | 验证目标 |
 |---|---|---|---|
-| 单元测试 | `backend/tests/test_core_security.py`、`test_identity_access_service.py`、`test_weekly_practice_service.py`、`test_learning_archive_service.py`、`test_media_upload_service.py`；pytest | `frontend/tests/session.test.js`、`request.test.js`、`presenters.test.js`；`node --test` | 纯规则、Token/密码、服务编排、会话/请求/展示工具 |
+| 单元测试 | `backend/tests/test_core_security.py`、`test_identity_access_service.py`、`test_weekly_practice_service.py`、`test_learning_archive_service.py`、`test_media_upload_service.py`、`test_supermath_ai_service.py`、`test_supermath_ai_client.py`；pytest | `frontend/tests/session.test.js`、`request.test.js`、`presenters.test.js`；`node --test` | 纯规则、Token/密码、服务编排、会话/请求/展示工具 |
 | 契约测试 | `backend/tests/test_http_contract.py`；Flask test client + 真实容器/router + 替换 service 边界 | `frontend/tests/services.test.js` | HTTP 入参校验、认证/角色、响应统一包、DTO 序列化、错误处理、请求 URL/方法/请求体 |
 | 架构守护 | `backend/tests/test_architecture.py`、`frontend/tests/architecture.test.js` | 同左 | 后端目录仅包含 core 与 modules、core 不依赖 modules、跨模块仅 public、service 不导入他模块内部、页面不直连网络/登录缓存，不包含非当前版本的功能入口 |
 | MySQL 集成测试 | `backend/tests/test_integration_mysql.py`；`RUN_DB_TESTS=1` + 真实 MySQL 8 | — | Alembic 从空库迁移幂等、管理员 bootstrap、注册/登录/认证、出题/提交/批改/重批、排行、看板、论坛、资源、知识图谱、管理员授权、上传全流程 |
@@ -12,7 +12,7 @@
 ## 2. 本地执行
 
 ```bash
-# 后端：无需数据库即可运行 43 个单元/契约/架构测试（集成用例自动跳过）
+# 后端：无需数据库即可运行 54 个单元/契约/架构测试（集成用例自动跳过）
 cd backend
 python -m pytest
 python -m pytest tests/test_weekly_practice_service.py -v
@@ -28,7 +28,7 @@ npm run test:frontend
 npm run check:docs
 ```
 
-> 本地 Python 3.9 与容器 Python 3.11 均受支持；CI 使用 3.11。当前基线：无数据库时后端 43 passed + 1 integration skipped（含骨架接口 501/参数校验契约测试），启用真实 MySQL 8 后集成测试由 CI 执行；前端 13 passed。
+> 本地 Python 3.9 与容器 Python 3.11 均受支持；CI 使用 3.11。当前基线：无数据库时后端 54 passed + 2 integration skipped（含 AI Provider/加密/URL 安全/Chat 契约、交互研习 501 骨架），启用真实 MySQL 8 后集成测试由 CI 执行（含 0003 迁移与 AI 配置流程）；前端 13 passed。
 
 ## 3. CI 流水线（.github/workflows/ci.yml）
 

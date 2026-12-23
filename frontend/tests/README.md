@@ -19,7 +19,7 @@ npm run format:frontend:check
 | `request.test.js` | Bearer 注入、成功/失败响应处理、错误归一化、401 并发只跳转一次、重新登录复位 | 变更 `core/request.js` 时同步 |
 | `services.test.js` | 各 `services/*.js` 的请求 URL、HTTP 方法、请求体字段（snake_case）与上传契约（读取 `data.url`、Bearer/上传头） | 新增/修改接口先改 service 再补断言 |
 | `presenters.test.js` | 帖子/资源卡片字段、瀑布流两列分配、关键词匹配 | 变更 `presenters/feed.js` 时同步；当前 `openCard` 依赖 `wx.navigateTo` 桩 |
-| `architecture.test.js` | 静态扫描 `pages/**/*.js`：不得直接 `wx.request/wx.uploadFile`、不得硬编码 `/api/`、不得直接访问 `authToken/STORAGE_KEYS/LOGIN_USER/AUTH_TOKEN`；旧 Veritas/visual 页面已移除；`app.json` 页面数为 17 | 新增页面/路由/页面数变化时同步断言与本 README；仅正则检查，不是全面静态分析 |
+| `architecture.test.js` | 静态扫描 `pages/**/*.js`：不得直接 `wx.request/wx.uploadFile`、不得硬编码 `/api/`、不得直接访问 `authToken/STORAGE_KEYS/LOGIN_USER/AUTH_TOKEN`；旧 Veritas/visual 页面已移除；`app.json` 页面数为 18 | 新增页面/路由/页面数变化时同步断言与本 README；仅正则检查，不是全面静态分析 |
 
 ## 3. 测试编写方式
 

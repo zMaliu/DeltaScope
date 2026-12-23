@@ -234,14 +234,116 @@ def test_question_dto_serializes_datetime_and_decimal(container, client, token_s
     assert response.json["data"]["deadline"].endswith("GMT")
 
 
-def test_supermath_ai_interface_skeleton_requires_student_and_returns_not_implemented(client, token_service):
-    path = "/api/supermath-ai/tasks"
-    assert client.post(path, json={}).status_code == 401
-    assert client.post(path, json={}, headers=_headers(token_service, role="teacher")).status_code == 403
-    response = client.post(path, json={}, headers=_headers(token_service))
-    assert response.status_code == 501
-    assert response.json == {"code": 501, "message": "SuperMath AI 任务能力尚未实现"}
-    assert client.get("/api/supermath-ai/tasks/1", headers=_headers(token_service)).status_code == 501
+def test_ai_provider_status_and_test_routes(container, client, token_service, monkeypatch):
+    status_payload = {
+        "effective_source": "official",
+        "user_configured": False,
+        "user_enabled": False,
+        "official_available": True,
+        "official_model": "official-model",
+    }
+    monkeypatch.setattr(container.supermath_ai, "get_provider_status", lambda user_id: status_payload)
+    monkeypatch.setattr(
+        container.supermath_ai,
+        "test_provider",
+        lambda user_id: {
+            "ok": True,
+            "provider_source": "official",
+            "model": "official-model",
+            "latency_ms": 12,
+            "reply_preview": "OK",
+        },
+    )
+    assert client.get("/api/supermath-ai/provider").status_code == 401
+    response = client.get("/api/supermath-ai/provider", headers=_headers(token_service, role="teacher"))
+    assert response.status_code == 200
+    assert response.json["data"]["effective_source"] == "official"
+    tested = client.post("/api/supermath-ai/provider/test", headers=_headers(token_service))
+    assert tested.status_code == 200
+    assert tested.json["data"] == {
+        "ok": True,
+        "provider_source": "official",
+        "model": "official-model",
+        "latency_ms": 12,
+        "reply_preview": "OK",
+    }
+
+
+def test_ai_provider_save_and_delete_routes_never_echo_api_key(container, client, token_service, monkeypatch):
+    captured = {}
+    saved_status = {
+        "effective_source": "user",
+        "user_configured": True,
+        "user_enabled": True,
+        "base_url": "https://api.deepseek.com/v1",
+        "model": "deepseek-chat",
+        "api_key_masked": "••••5678",
+        "official_available": False,
+    }
+
+    def fake_save(user_id, payload):
+        captured["user_id"] = user_id
+        captured["payload"] = payload
+        return saved_status
+
+    monkeypatch.setattr(container.supermath_ai, "save_user_provider", fake_save)
+    monkeypatch.setattr(
+        container.supermath_ai,
+        "delete_user_provider",
+        lambda user_id: {
+            "effective_source": "none",
+            "user_configured": False,
+            "user_enabled": False,
+            "official_available": False,
+        },
+    )
+    headers = _headers(token_service, user_id=7)
+    invalid = client.put(
+        "/api/supermath-ai/provider",
+        json={"base_url": "https://api.deepseek.com/v1", "api_key": "sk-secret-12345678", "model": ""},
+        headers=headers,
+    )
+    assert invalid.status_code == 400
+    response = client.put(
+        "/api/supermath-ai/provider",
+        json={
+            "base_url": "https://api.deepseek.com/v1",
+            "api_key": "sk-secret-12345678",
+            "model": "deepseek-chat",
+        },
+        headers=headers,
+    )
+    assert response.status_code == 200
+    assert response.json["data"]["effective_source"] == "user"
+    assert "sk-secret-12345678" not in response.get_data(as_text=True)
+    assert captured["user_id"] == 7 and captured["payload"]["model"] == "deepseek-chat"
+    deleted = client.delete("/api/supermath-ai/provider", headers=headers)
+    assert deleted.status_code == 200 and deleted.json["data"]["effective_source"] == "none"
+
+
+def test_supermath_ai_chat_route_validates_and_returns_generated_status(
+    container, client, token_service, monkeypatch
+):
+    monkeypatch.setattr(
+        container.supermath_ai,
+        "chat",
+        lambda user_id, payload: {
+            "content": "候选讲解",
+            "provider_source": "user",
+            "model": "deepseek-chat",
+            "verification_status": "AI_GENERATED",
+            "evidence": [],
+            "latency_ms": 20,
+        },
+    )
+    headers = _headers(token_service)
+    assert client.post("/api/supermath-ai/chat", json={"prompt": "x"}).status_code == 401
+    blank = client.post("/api/supermath-ai/chat", json={"prompt": "   "}, headers=headers)
+    assert blank.status_code == 400
+    response = client.post("/api/supermath-ai/chat", json={"prompt": "解释极限定义"}, headers=headers)
+    assert response.status_code == 200
+    assert response.json["data"]["verification_status"] == "AI_GENERATED"
+    assert response.json["data"]["content"] == "候选讲解"
 
 
 def test_interactive_study_interface_skeleton_validates_and_returns_not_implemented(client, token_service):

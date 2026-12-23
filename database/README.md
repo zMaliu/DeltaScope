@@ -15,8 +15,9 @@
 | `knowledge_nodes` | `learning_content` | 知识点节点：自引用 `parent_id` 外键、课程、难度、状态、排序 |
 | `forum_posts` | `knowledge_commons` | 论坛帖子：作者可空（官方示例帖 NULL）、四频道、内容、状态、`reply_count`（预留） |
 | `learning_events` | `learning_archive` | 学习行为事件：`user_id`、`event_type`、`target_type/target_id`、`metadata JSON`、`created_at`；FK users ON DELETE CASCADE |
+| `user_ai_settings` | `supermath_ai` | 用户个人 AI 驱动配置：`user_id PK`、`base_url`、`api_key_encrypted`（Fernet 密文）、`api_key_hint`（后4位掩码）、`model`、`enabled TINYINT(1)`、`created_at/updated_at`；FK users ON DELETE CASCADE；迁移 `0003_user_ai_settings` |
 
-迁移历史：`0001_initial_schema` 创建上述 8 张表、外键与索引；`0002_seed_content` 幂等写入 3 条资源、2 条示例帖、5 个知识节点。
+迁移历史：`0001_initial_schema` 创建初始 8 张表、外键与索引；`0002_seed_content` 幂等写入 3 条资源、2 条示例帖、5 个知识节点；`0003_user_ai_settings` 新增 `user_ai_settings` 表（当前共 9 张表，head 为 `0003_user_ai_settings`）。
 
 ## 2. 常用命令（先在 `backend/` 目录准备环境）
 
@@ -45,7 +46,7 @@ python manage.py setup             # migrate + bootstrap-admin
 ## 4. 当前数据边界（与产品 v2.0 的差距）
 
 - 当前无课程、教学班、成员/选课表；周题不绑定课程，教师共享批改池。
-- 无个人错题库、学习档案、知识卡、交互研习会话、Lean 检查记录、AI 任务审计等目标表（见产品文档第 4–6 节、7 节）。
+- 无个人错题库、学习档案、知识卡、交互研习会话、Lean 检查记录、AI 任务审计等目标表（见产品文档第 4–6 节、7 节）；`user_ai_settings` 仅存用户 AI 驱动配置（不存官方 API Key 与聊天记录）。
 - `student_scores` 是纯增量投影，暂无重算/对账工具；`learning_events.metadata` 与 `resource_view` 尚未写入真实业务数据。
 - 时间列使用无时区 DATETIME，应用与数据库时间口径混用；`student_scores`、`submissions` 等约束设计见迁移文件。
 

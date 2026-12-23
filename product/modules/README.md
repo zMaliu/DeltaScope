@@ -7,7 +7,7 @@
 
 | 文档 | 产品模块 | 文档状态 | 对应代码（现状） | 关联待确认 |
 |---|---|---|---|---|
-| [supermath-ai.md](supermath-ai.md) | SuperMath AI 智能中枢 | 工作稿 | `backend/app/modules/supermath_ai/` 接口骨架（501）；`services/supermath-ai.js` | Q02/Q06/Q11/Q13/Q14/Q20 |
+| [supermath-ai.md](supermath-ai.md) | SuperMath AI 智能中枢 | 工作稿（API 驱动入口已实现） | `backend/app/modules/supermath_ai/`（Provider 配置/加密/OpenAI 兼容 Chat）；`services/supermath-ai.js`、`pages/user/ai-settings` | Q02/Q06/Q11/Q13/Q14/Q20 |
 | [weekly-practice.md](weekly-practice.md) | 周题精练 | 工作稿（MVP 部分已实现） | `backend/app/modules/weekly_practice`；学生/教师周题页面 | Q03/Q04/Q05/Q06/Q07/Q08/Q15 |
 | [knowledge-commons.md](knowledge-commons.md) | 智库共研 | 工作稿（MVP 仅帖子） | `backend/app/modules/knowledge_commons`；`pages/student/{forum,compose,note}` | Q09/Q10/Q11/Q15/Q20 |
 | [interactive-study.md](interactive-study.md) | 交互研习 | 工作稿（全部目标规则） | `backend/app/modules/interactive_study/` 接口骨架（501）；`services/interactive-study.js` | Q11/Q12/Q13/Q14/Q15 |

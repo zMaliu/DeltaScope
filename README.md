@@ -4,7 +4,7 @@
 
 DeltaScope（观微元）以 **SuperMath AI** 为智能中枢，连接 **周题精练、智库共研、交互研习** 三个学习场景，并用个人错题库与学习档案串起“练习—交流—理解—诊断—再练”闭环。
 
-> **状态**：当前仓库是可运行 MVP（身份权限、周题图片提交/教师批改、论坛发帖、资源/知识图谱、看板/排行、图片上传）。LLM/OCR/RAG/Lean、知识卡、交互研习、错题库等属于【目标规则】，尚未实现；详见 [产品设计与业务规则](product/product-design.md)。
+> **状态**：当前仓库是可运行 MVP（身份权限、周题图片提交/教师批改、论坛发帖、资源/知识图谱、看板/排行、图片上传），并已实现**用户/官方双通道 AI API 驱动入口 + OpenAI 兼容 Chat**（我的 → AI 服务配置）。OCR/公式识别、RAG、Lean、任务编排、验证状态管理、知识卡、交互研习、错题库等仍属于【目标规则】；详见 [产品设计与业务规则](product/product-design.md)。
 
 ## 1. 按角色进入
 
@@ -32,7 +32,7 @@ DeltaScope（观微元）以 **SuperMath AI** 为智能中枢，连接 **周题�
 ├── product/                                     # 【产品设计工作区】产品/设计维护
 │   ├── README.md                                # 产品工作区说明、状态标签、文档规划
 │   ├── product-design.md                        # 产品设计与业务规则 v2.0（总纲）
-│   ├── development-status.xlsx                  # 开发状态总表（138 项功能、模块进度公式、迭代计划、字典、变更记录）
+│   ├── development-status.xlsx                  # 开发状态总表（144 项功能、模块进度公式、迭代计划、字典、变更记录）
 │   ├── modules/                                 # 8 份模块详细设计工作稿 + 索引（定位/场景/页面结构/流程/验收）
 │   └── reference/                               # 原始材料归档（只读）
 │       ├── README.md
@@ -51,7 +51,8 @@ DeltaScope（观微元）以 **SuperMath AI** 为智能中枢，连接 **周题�
 │   │   ├── __init__.py（create_app）· container.py（组合根）
 │   │   ├── core/README.md                       # 配置、Database/UoW、错误、鉴权、令牌、密码
 │   │   └── modules/README.md                    # 业务模块索引与扩展规则
-│   │       ├── supermath_ai/ · interactive_study/   # 目标模块接口骨架（路由返回 501，业务未实现）
+│   │       ├── supermath_ai/       # AI API 驱动入口已实现（Provider 配置/加密/Chat）；编排等目标待开发
+│   │       ├── interactive_study/   # 目标模块接口骨架（路由返回 501，业务未实现）
 │   │       └── identity_access/ weekly_practice/ knowledge_commons/ learning_content/ learning_archive/ media_upload/   # 已实现模块，各含 README 与分层代码
 │   ├── migrations/README.md                     # Alembic 迁移唯一来源、versions/
 │   └── tests/README.md                          # 单元/契约/架构/MySQL 集成测试
@@ -60,7 +61,7 @@ DeltaScope（观微元）以 **SuperMath AI** 为智能中枢，连接 **周题�
 │   ├── README.md                                # 前端开发总入口（分层、页面/服务地图）
 │   ├── miniprogram/README.md                    # 微信开发者工具导入目录（不要选仓库根）
 │   │   ├── app.js / app.json / app.wxss / project.config.json / sitemap.json
-│   │   ├── core/ services/ presenters/ pages/   # 基础设施 / 领域 API / 展示模型 / 17 页面
+│   │   ├── core/ services/ presenters/ pages/   # 基础设施 / 领域 API / 展示模型 / 18 页面
 │   │   ├── components/ custom-tab-bar/ templates/ styles/ utils/ assets/
 │   └── tests/README.md                          # session/request/services/presenters/架构守护
 │
@@ -71,7 +72,7 @@ DeltaScope（观微元）以 **SuperMath AI** 为智能中枢，连接 **周题�
 
 | 产品模块（v2.0） | 代码模块 / service（已按产品模块对齐） | 当前状态 |
 |---|---|---|
-| SuperMath AI 智能中枢 | `backend/app/modules/supermath_ai/` ↔ `services/supermath-ai.js` | 接口骨架（501），业务未实现 |
+| SuperMath AI 智能中枢 | `backend/app/modules/supermath_ai/` ↔ `services/supermath-ai.js`；配置页 `pages/user/ai-settings` | AI API 驱动入口已实现（用户 API 优先/官方 API 兜底、OpenAI 兼容 Chat/测试）；编排/OCR/RAG/Lean/验证状态为目标 |
 | 周题精练 | `backend/app/modules/weekly_practice/` ↔ `services/weekly-practice.js`；`pages/student/{hall,submit}`、`pages/teacher/{list,detail,publish}` | MVP：图片作答+教师批改 |
 | 智库共研 | `backend/app/modules/knowledge_commons/` ↔ `services/knowledge-commons.js`；`pages/student/{forum,compose,note}` | MVP：四频道发帖/列表/详情 |
 | 交互研习 | `backend/app/modules/interactive_study/` ↔ `services/interactive-study.js` | 接口骨架（501），业务未实现 |

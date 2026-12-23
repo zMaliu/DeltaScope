@@ -22,7 +22,7 @@
 
 ### 2.1 配置与依赖方向
 
-- 业务模块、`TokenService` 不直接读 `os.environ`；需要配置时从构造函数接收 `Settings` 或具体参数。
+- 业务模块、`TokenService` 不直接读 `os.environ`；需要配置时从构造函数接收 `Settings` 或具体参数。`Settings` 同时承载 AI 驱动配置：`ai_official_base_url/api_key/model`、`ai_request_timeout`、`ai_allow_private_base_url`、`ai_settings_secret`（见 `.env.example`）；`supermath_ai` 从注入的 Settings 读取，不在业务模块直接读环境变量。
 - `core` 不得导入 `app.modules`；`tests/test_architecture.py` 自动检查。
 - 不在 core 预留未使用接口；新的外部依赖（短信、对象存储、AI 供应商等）放到对应模块适配层或显式注入 `Container`（见 [开发规范](../../../docs/development-guide.md)）。
 

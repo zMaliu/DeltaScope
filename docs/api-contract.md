@@ -32,7 +32,7 @@
 | `learning-content` | `learning_content` | `services/learning-content.js` | `/api/learning-content` | MVP 已实现（资源/知识图谱目录） |
 | `learning-archive` | `learning_archive` | `services/learning-archive.js` | `/api/learning-archive` | MVP 已实现（看板/排行榜）；档案/错题库为目标 |
 | `media-upload` | `media_upload` | `services/media-upload.js` | `/api/media-upload`、`/uploads/*` | MVP 已实现（上传/读取） |
-| `supermath-ai` | `supermath_ai` | `services/supermath-ai.js` | `/api/supermath-ai` | **接口骨架，业务未实现（501）** |
+| `supermath-ai` | `supermath_ai` | `services/supermath-ai.js` | `/api/supermath-ai` | **AI Provider 配置 + Chat 调用入口已实现；任务编排/OCR/RAG/Lean 为目标** |
 | `interactive-study` | `interactive_study` | `services/interactive-study.js` | `/api/interactive-study` | **接口骨架，业务未实现（501）** |
 
 > 目标中尚未冻结的接口（如 AI 证据/反馈、知识卡、错题库、课程成员等）不列入当前契约；待 [产品设计与业务规则](../product/product-design.md) 附录 A 对应 Q 确认后按模块补充，不在代码中预置假实现。
@@ -126,17 +126,40 @@
 - 错误（HTTP 400）：`缺少文件` / `文件不能超过 XMB` / `仅支持 jpg/jpeg/png/webp 图片`；无扩展名按 `.jpg` 处理（当前实现）。
 - 上传成功 URL 位于 `data.url`，前端 `services/media-upload.js` 读取该字段并拼接 `BASE_URL` 展示；当前读取无需鉴权、仅校验扩展名（目标改造见 media-upload 模块文档）。
 
-## 9. supermath-ai（SuperMath AI 智能中枢，前缀 `/api/supermath-ai`，角色 student）
+## 9. supermath-ai（SuperMath AI 智能中枢 / AI API 驱动入口，前缀 `/api/supermath-ai`）
 
-> **接口骨架，业务尚未实现**：通过认证与参数校验后由 `SuperMathAiService` 抛出 `NotImplementedError`，全局处理器返回 HTTP 501；当前不调用任何模型/工具、不读写档案。
+> **已实现**：用户/官方双通道 AI Provider 配置（OpenAI 兼容）、加密保存与掩码、连接测试、通用 Chat 调用入口。以下接口要求任意已登录角色（`@auth_required()`）；未登录返回 401。任务编排、OCR/RAG/Lean、逐步骤验证状态与学习档案回写仍为目标规则。
 
-| 方法 | 路径 | 请求 | 成功响应草案（实现后） | 当前返回 |
+### 9.1 AI 驱动配置与调用接口（已实现）
+
+| 方法 | 路径 | 认证 | 请求 | 成功 `data` |
 |---|---|---|---|---|
-| POST | `/api/supermath-ai/tasks` | `AiTaskCreateRequest {scene:"home_guidance"|"weekly_practice"|"knowledge_commons"|"interactive_study"|"learning_archive", task_type:"explain"|"hint"|"retrieve"|"organize"|"verify", knowledge_point_id?, question_id?, source_id?, content≤5000, image_urls 0~9}` | `{task_id:int, status:"pending"}` | 501 `SuperMath AI 任务能力尚未实现` |
-| GET | `/api/supermath-ai/tasks/<task_id>` | path 正整数 | `{task_id,status,task_type,result?,verification_status?,evidence:[str]}` | 501 |
+| GET | `/api/supermath-ai/provider` | 任意登录用户 | 无 | `AiProviderStatusResponse`：`effective_source:"user"|"official"|"none"`、`user_configured`、`user_enabled`、`base_url`、`model`、`api_key_masked`、`updated_at?`、`official_available`、`official_model`、`policy:"user_first_then_official"` |
+| PUT | `/api/supermath-ai/provider` | 任意登录用户 | `AiProviderUpdateRequest {base_url(1~512), api_key(0~512, 留空保留已存密钥), model(1~128), enabled:bool=true}` | `AiProviderStatusResponse`（不返回原始 API Key/密文） |
+| DELETE | `/api/supermath-ai/provider` | 任意登录用户 | 无 | `AiProviderStatusResponse`（清除个人配置，回退官方/未配置） |
+| POST | `/api/supermath-ai/provider/test` | 任意登录用户 | 无（使用当前有效驱动） | `AiProviderTestResponse {ok:true, provider_source:"user"|"official", model, latency_ms:int, reply_preview:str}` |
+| POST | `/api/supermath-ai/chat` | 任意登录用户 | `AiChatRequest {scene:"general"|"home_guidance"|"weekly_practice"|"knowledge_commons"|"interactive_study"|"learning_archive"="general", task_type:"chat"|"explain"|"hint"|"retrieve"|"organize"|"verify"="chat", prompt(1~8000, trim 后非空), knowledge_point_id?, question_id?, source_id?}` | `AiChatResponse {content:str, provider_source:"user"|"official", model:str, verification_status:"AI_GENERATED", evidence:[], latency_ms:int}` |
 
-- 目标行为：任务路由（LLM/OCR/RAG/Lean）、验证状态逐步骤标注（`AI_GENERATED / AI_SELF_CHECKED / LEAN_PASSED / LEAN_FAILED / UNVERIFIED_NOT_APPLICABLE / TEACHER_REVIEWED / AUTHOR_CONFIRMED`）、学习记忆回写、审计与降级；详见 [supermath-ai 模块设计](../product/modules/supermath-ai.md)。
-- 字段为接口草案，待 Q02/Q06/Q11/Q12/Q13/Q14 确认后冻结；实现前不新增伪造的 AI 能力或状态。
+**驱动解析与优先级**
+
+1. 用户配置存在、`enabled=true` 且 `api_key_encrypted` 可解密 → `effective_source="user"`，使用用户的 `base_url/api_key/model`。
+2. 否则若官方 API 已配置（`AI_OFFICIAL_API_KEY` 与 `AI_OFFICIAL_MODEL` 非空；Base URL 默认 `https://api.openai.com/v1`）→ `effective_source="official"`。
+3. 否则 `effective_source="none"`；`POST /provider/test` 与 `POST /chat` 返回 **503** `{"code":503,"message":"未配置可用的 AI API：请先填写个人 API 配置，或由管理员配置官方 API"}`。
+4. 用户 API 调用失败不自动切换官方 API；关闭个人开关或 DELETE 后才回退。官方 Key/Base URL 不通过接口暴露，状态仅返回 `official_available`、`official_model`。
+
+**配置/安全校验**
+
+- `base_url`：必须 `http://` 或 `https://`；默认必须 HTTPS；不能包含用户名/密码、查询参数、片段；尾部 `/` 规范化去除。`AI_ALLOW_PRIVATE_BASE_URL=true` 时允许 HTTP 与本地/私有地址（仅管理员为可信自建模型开启）。
+- 真实请求前解析主机全部地址，默认拒绝非公网 IP（内网/回环/链路本地/保留/组播）；不跟随 HTTP 重定向；读取响应上限 2MB；超时 `AI_REQUEST_TIMEOUT` 默认 30 秒。
+- 用户 API Key 使用 Fernet 加密入库（`user_ai_settings.api_key_encrypted`），加密密钥由 `AI_SETTINGS_SECRET` 提供（未配置时从 `TOKEN_SECRET` 域分离派生）；DB 同时保存 `api_key_hint`（后 4 位）用于掩码 `••••5678`（≤8 位统一 `••••`）。查询/保存/删除响应、日志与错误均不包含原始 Key 或密文。首次保存缺 Key 返回 400“请填写 API Key”；更新时 `api_key=""` 保留已保存密钥（无法解密时要求重新填写）。
+- 上游调用：`POST {base_url}/chat/completions`，请求头 `Authorization: Bearer <key>`、`Content-Type: application/json`，请求体 `{model, messages, temperature:0.2, stream:false}`（测试时 `max_tokens:16`）；解析 `choices[0].message.content`。上游 401/403 → **502**“AI 服务调用失败：AI 服务认证失败，请检查 API Key”；429 → 502 额度/频率错误；超时 → **504**“AI 服务连接超时，请稍后重试”；格式错误/无有效内容/其他 HTTP 错误 → 502（不返回上游原文）。
+- 系统提示词按 `scene/task_type` 在服务端生成，要求引导式回答且明确“不得声称已经过 Lean 形式化验证、RAG 检索或教师批改”；`/chat` 当前固定返回 `verification_status="AI_GENERATED"`、`evidence=[]`，不调用 OCR/RAG/Lean、不写学习档案。
+- 用户配置持久化表 `user_ai_settings`（Alembic `0003_user_ai_settings`）由 `supermath_ai` 独占写入；删除用户时 FK ON DELETE CASCADE 清理配置。
+
+### 9.2 目标行为（未实现）
+
+- 任务路由（LLM→OCR/RAG/Lean）、验证状态逐步骤标注（`AI_GENERATED / AI_SELF_CHECKED / LEAN_PASSED / LEAN_FAILED / UNVERIFIED_NOT_APPLICABLE / TEACHER_REVIEWED / AUTHOR_CONFIRMED`）、学习记忆回写、持久化审计与质量评测；详见 [supermath-ai 模块设计](../product/modules/supermath-ai.md)。
+- 后续多模态/OCR/RAG/Lean 的供应商与数据边界待 Q11/Q14 确认；不新增伪造的验证状态或未实现成功接口。
 
 ## 10. interactive-study（交互研习，前缀 `/api/interactive-study`，角色 student）
 
@@ -165,8 +188,8 @@
 
 ## 12. 契约测试与模块文档位置
 
-- HTTP 契约/认证/DTO/501 骨架：`backend/tests/test_http_contract.py`
-- 服务规则：`backend/tests/test_identity_access_service.py`、`test_weekly_practice_service.py`、`test_learning_archive_service.py`、`test_media_upload_service.py`
+- HTTP 契约/认证/DTO/AI 配置与 Chat/501 骨架：`backend/tests/test_http_contract.py`
+- 服务规则：`backend/tests/test_identity_access_service.py`、`test_weekly_practice_service.py`、`test_learning_archive_service.py`、`test_media_upload_service.py`、`test_supermath_ai_service.py`、`test_supermath_ai_client.py`
 - 真实 MySQL 全流程契约：`backend/tests/test_integration_mysql.py`
 - 前端 service URL/请求体断言：`frontend/tests/services.test.js`
 - 各模块业务规则与验收标准：[product/modules/README.md](../product/modules/README.md)

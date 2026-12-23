@@ -9,7 +9,7 @@
 product/
 ├── README.md               # 本文件：产品工作区导航、维护规范
 ├── product-design.md       # 产品设计与业务规则 v2.0（总纲，当前唯一正式主文档）
-├── development-status.xlsx # 开发状态总表（138 项功能/模块总览公式/迭代计划/下拉字典/变更记录）
+├── development-status.xlsx # 开发状态总表（144 项功能/模块总览公式/迭代计划/下拉字典/变更记录）
 ├── modules/                # 8 份模块详细设计工作稿 + 索引（定位/场景/页面结构/功能详解/验收标准）
 │   ├── README.md
 │   └── supermath-ai.md · weekly-practice.md · knowledge-commons.md · interactive-study.md
@@ -42,8 +42,8 @@ product/
 [development-status.xlsx](development-status.xlsx) 是项目开发状态的标准台账，供产品、研发、测试、运营共同维护：
 
 - `使用说明`：状态定义、18 个字段字典、新增功能/模块/枚举的扩展规范；
-- `模块总览`：8 个产品模块的功能总数、已实现/部分实现/接口骨架/开发中/待开发/待确认数量与已实现占比（COUNTIF/COUNTIFS 自动汇总）；
-- `功能清单`：主数据表（Excel 表格 `FeatureStatus`，138 项功能，状态下拉、条件格式、冻结表头、扩展至 1000 行统计）；
+- `模块总览`：8 个产品模块的功能总数、已实现/部分实现/接口骨架/开发中/待开发/待确认数量与已实现占比（COUNTIF/COUNTIFS 自动汇总；v1.1 基线：51 已实现、1 部分实现、2 接口骨架、35 待开发、55 待确认，合计 144）；
+- `功能清单`：主数据表（Excel 表格 `FeatureStatus`，144 项功能，状态下拉、条件格式、冻结表头、扩展至 1000 行统计）；
 - `迭代计划`：阶段 0～3 路线、范围、关键交付、目标与当前状态；
 - `字典`：状态下拉命名范围来源，可扩充模块/状态/阶段/优先级；
 - `变更记录`：台账版本与修订说明。
@@ -56,7 +56,7 @@ product/
 
 | 模块文档 | 产品模块 | 对应代码（现状） | 文档状态 |
 |---|---|---|---|
-| [supermath-ai.md](modules/supermath-ai.md) | SuperMath AI 智能中枢 | `backend/app/modules/supermath_ai/` 接口骨架（501），业务未实现 | 工作稿 |
+| [supermath-ai.md](modules/supermath-ai.md) | SuperMath AI 智能中枢 | `backend/app/modules/supermath_ai/`（AI Provider 配置/加密/Chat 已实现）；`pages/user/ai-settings` | 工作稿（API 驱动入口已实现，编排等为目标） |
 | [weekly-practice.md](modules/weekly-practice.md) | 周题精练 | `backend/app/modules/weekly_practice`；学生/教师周题页面 | 工作稿（MVP 部分已实现） |
 | [knowledge-commons.md](modules/knowledge-commons.md) | 智库共研 | `backend/app/modules/knowledge_commons`（当前只有帖子） | 工作稿（MVP 仅帖子） |
 | [interactive-study.md](modules/interactive-study.md) | 交互研习 | `backend/app/modules/interactive_study/` 接口骨架（501），业务未实现；暂无页面 | 工作稿（全为目标规则） |

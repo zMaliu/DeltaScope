@@ -32,12 +32,13 @@ backend/
 │   ├── core/README.md           # 技术基座（config/database/errors/http/auth/clock/security）
 │   └── modules/README.md        # 8 个产品模块索引、规则、新增模块检查表
 │       ├── identity_access/ weekly_practice/ knowledge_commons/ learning_content/ learning_archive/ media_upload/
-│       └── supermath_ai/ interactive_study/   # 目标模块接口骨架（401/403 鉴权后返回 501，业务未实现）
+│       ├── supermath_ai/       # AI API 驱动入口已实现（Provider 配置/加密/Chat/测试）；编排等目标待开发
+│       └── interactive_study/   # 目标模块接口骨架（认证/校验后返回 501，业务未实现）
 ├── migrations/README.md         # Alembic env、versions（schema 唯一来源）
 └── tests/README.md              # 单元/契约/架构/MySQL 集成测试
 ```
 
-已实现业务模块固定分层：`router.py`（HTTP/鉴权/DTO）→ `schemas.py`（Pydantic 请求/响应）→ `service.py`（业务规则/事务/跨模块调用）→ `repository.py`（参数化 SQL，只接收 `conn`）；跨模块读取另提供 `public.py` Protocol，`weekly_practice` 另有 `models.py`。`supermath_ai`、`interactive_study` 目前只有 `router.py / schemas.py / service.py / README.md` 接口骨架，Service 抛 `NotImplementedError`，全局处理器返回 501。模块细节看各自 README。
+业务模块固定分层：`router.py`（HTTP/鉴权/DTO）→ `schemas.py`（Pydantic 请求/响应）→ `service.py`（业务规则/事务/跨模块调用）→ `repository.py`（参数化 SQL，只接收 `conn`）；跨模块读取另提供 `public.py` Protocol，`weekly_practice` 另有 `models.py`。`supermath_ai` 已实现用户/官方双通道 AI Provider 配置、API Key 加密存储、连接测试与 OpenAI 兼容 Chat 调用（含 `client.py`、`crypto.py`、`repository.py`）；`interactive_study` 仍只有 `router.py / schemas.py / service.py / README.md` 接口骨架，Service 抛 `NotImplementedError`，全局处理器返回 501。模块细节看各自 README。
 
 ## 4. 架构规则
 
@@ -64,14 +65,14 @@ backend/
 | `learning_content` | 学习资源、知识图谱 | `learning_resources`、`knowledge_nodes` | `/api/learning-content` | [README](app/modules/learning_content/README.md) |
 | `learning_archive` | 学习事件、学情看板、排行榜读模型 | `learning_events` | `/api/learning-archive` | [README](app/modules/learning_archive/README.md) |
 | `media_upload` | 图片上传与静态访问 | `UPLOADS_DIR` 文件 | `/api/media-upload`、`/uploads/*` | [README](app/modules/media_upload/README.md) |
-| `supermath_ai` | **接口骨架（501）**：目标 AI 任务调度/验证状态/学习记忆 | 目标表未建 | `/api/supermath-ai` | [README](app/modules/supermath_ai/README.md) |
+| `supermath_ai` | **已实现** AI Provider 配置（用户 API 优先/官方 API 兜底、Key 加密/掩码）、连接测试、OpenAI 兼容 Chat；编排/OCR/RAG/Lean/验证状态/记忆回写为目标 | `user_ai_settings` | `/api/supermath-ai`（`/provider*`、`/chat`） | [README](app/modules/supermath_ai/README.md) |
 | `interactive_study` | **接口骨架（501）**：目标三阶段研习会话/步骤 | 目标表未建 | `/api/interactive-study` | [README](app/modules/interactive_study/README.md) |
 
 公共 Protocol：`identity_access.list_student_basics()`；`weekly_practice` 提供提交统计、周批改汇总、总分映射；`learning_archive.record_activity(..., conn=None)`。详见 [模块索引](app/modules/README.md)。
 
 ## 6. 配置与扩展
 
-- 配置只在 `app/core/config.py::Settings.from_env()` 读取并冻结；完整环境变量表见 [开发规范](../docs/development-guide.md#12-环境变量) 与 [.env.example](.env.example)。核心：`APP_ENV`、`FLASK_RUN_HOST/PORT/DEBUG`、`DB_*`、`TOKEN_SECRET/TOKEN_EXPIRES_IN`、`ADMIN_*`、`TEACHER_AUTH_CODE`、`MAX_CONTENT_LENGTH/MAX_UPLOAD_MB/ALLOWED_UPLOAD_EXTENSIONS/UPLOADS_DIR`。生产强校验 DB 密码非空且非 root、`TOKEN_SECRET` ≥32 字符、管理员/教师认证配置齐全、debug 关闭。
+- 配置只在 `app/core/config.py::Settings.from_env()` 读取并冻结；完整环境变量表见 [开发规范](../docs/development-guide.md#12-环境变量) 与 [.env.example](.env.example)。核心：`APP_ENV`、`FLASK_RUN_HOST/PORT/DEBUG`、`DB_*`、`TOKEN_SECRET/TOKEN_EXPIRES_IN`、`ADMIN_*`、`TEACHER_AUTH_CODE`、`MAX_CONTENT_LENGTH/MAX_UPLOAD_MB/ALLOWED_UPLOAD_EXTENSIONS/UPLOADS_DIR`；AI 驱动：`AI_OFFICIAL_BASE_URL/AI_OFFICIAL_API_KEY/AI_OFFICIAL_MODEL/AI_REQUEST_TIMEOUT/AI_ALLOW_PRIVATE_BASE_URL/AI_SETTINGS_SECRET`。生产强校验 DB 密码非空且非 root、`TOKEN_SECRET` ≥32 字符、管理员/教师认证配置齐全、debug 关闭。
 - 既有模块新增用例：`schemas.py`（DTO）→ `repository.py`（conn SQL）→ `service.py`（规则/事务）→ `router.py`（鉴权/校验/包装）→ 补单元/契约/集成测试与模块 README/接口契约/产品条款。
 - 新增业务模块：建 `app/modules/<name>/`（router/schemas/service/repository/README + 按需 public/models）→ 在 `container.py` 装配并注册蓝图 → 新增 Alembic revision（见 [database/README.md](../database/README.md)）→ 更新 [模块索引](app/modules/README.md)、架构/接口/产品文档与测试。
 - 不预留未使用接口；新外部依赖放 core 或模块适配层，经 Container 注入。
@@ -95,7 +96,7 @@ RUN_DB_TESTS=1 python -m pytest                 # 需 MySQL 与 DB_* 环境，�
 - 周题为全局当前题、教师共享批改池、仅图片作答与手动批改；课程/教学班、教师归属、AI 错题整理等为目标。
 - 公开排行榜响应包含 `teacher_comment`；时间口径混用 Python `datetime.now()` 与 MySQL `NOW()`/`YEARWEEK`。
 - 并发重复提交唯一键冲突可能落 500；分数小数位未校验；上传仅校验扩展名且 `/uploads/*` 公开可读。
-- 尚无 LLM/OCR/RAG/Lean、错题库、知识卡、交互研习、学习档案与课程模型。
+- 已实现用户/官方双通道 OpenAI 兼容文本 Chat 与 AI Provider 配置（输出固定 `AI_GENERATED`）；尚无 OCR/RAG/Lean/任务编排/逐步骤验证状态/学习记忆回写，以及错题库、知识卡、交互研习、学习档案与课程模型。
 
 完整差距与目标见 [产品设计与业务规则](../product/product-design.md) 第 7 节。
 

@@ -39,8 +39,9 @@ class Container:
         self.learning_content = LearningContentService(self.db)
         self.media_upload = MediaUploadService(settings)
 
-        # 目标模块接口骨架（业务逻辑尚未实现，路由调用返回 501）
-        self.supermath_ai = SuperMathAiService()
+        # SuperMath AI：用户/官方双通道 AI Provider 配置 + OpenAI 兼容 Chat（编排等目标待开发）
+        self.supermath_ai = SuperMathAiService(self.db, settings)
+        # 交互研习：接口骨架（业务逻辑尚未实现，路由调用返回 501）
         self.interactive_study = InteractiveStudyService()
 
     def blueprints(self) -> List[Blueprint]:

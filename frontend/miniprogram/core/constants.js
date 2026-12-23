@@ -28,6 +28,7 @@ const ROUTES = Object.freeze({
   REGISTER: "/pages/auth/register/index",
   PROFILE: "/pages/user/profile/index",
   USER_INFO: "/pages/user/info/index",
+  USER_AI_SETTINGS: "/pages/user/ai-settings/index",
   ADMIN_PERMISSION: "/pages/admin/permission/index",
   STUDENT_HALL: "/pages/student/hall/index",
   STUDENT_SUBMIT: "/pages/student/submit/index",

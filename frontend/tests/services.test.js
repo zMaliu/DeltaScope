@@ -48,8 +48,15 @@ test("product module services call module-prefixed endpoint contracts", async ()
   await identity.grantTeacher("13900000000");
   await identity.selectRole("teacher", "code");
   await learningContent.fetchKnowledgeGraph("数学分析");
-  await supermathAi.createTask({ scene: "home_guidance", task_type: "explain", content: "极坐标换元" });
-  await supermathAi.fetchTask(9);
+  await supermathAi.fetchProvider();
+  await supermathAi.saveProvider({
+    base_url: "https://api.example.com/v1",
+    api_key: "sk-test-12345678",
+    model: "demo-model",
+    enabled: true
+  });
+  await supermathAi.testProvider();
+  await supermathAi.chat({ scene: "general", prompt: "解释极限定义" });
   await interactiveStudy.createSession({ knowledge_point_id: 3 });
   await interactiveStudy.submitStep(4, { content: "r dr dθ" });
   await interactiveStudy.finishSession(4);
@@ -67,8 +74,10 @@ test("product module services call module-prefixed endpoint contracts", async ()
       ["/api/identity-access/admin/role/teacher/grant", "POST"],
       ["/api/identity-access/auth/select-role", "POST"],
       ["/api/learning-content/knowledge-graph?course=%E6%95%B0%E5%AD%A6%E5%88%86%E6%9E%90", "GET"],
-      ["/api/supermath-ai/tasks", "POST"],
-      ["/api/supermath-ai/tasks/9", "GET"],
+      ["/api/supermath-ai/provider", "GET"],
+      ["/api/supermath-ai/provider", "PUT"],
+      ["/api/supermath-ai/provider/test", "POST"],
+      ["/api/supermath-ai/chat", "POST"],
       ["/api/interactive-study/sessions", "POST"],
       ["/api/interactive-study/sessions/4/steps", "POST"],
       ["/api/interactive-study/sessions/4/finish", "POST"]
@@ -77,7 +86,14 @@ test("product module services call module-prefixed endpoint contracts", async ()
   assert.deepEqual(calls[0].data, { submission_id: 5, score: 7, teacher_comment: "好" });
   assert.deepEqual(calls[1].data, { question_id: 2, image_urls: ["/uploads/a.jpg"] });
   assert.deepEqual(calls[9].data, { target_role: "teacher", teacher_auth_code: "code" });
-  assert.deepEqual(calls[15].data, { confirm: true });
+  assert.deepEqual(calls[12].data, {
+    base_url: "https://api.example.com/v1",
+    api_key: "sk-test-12345678",
+    model: "demo-model",
+    enabled: true
+  });
+  assert.deepEqual(calls[14].data, { scene: "general", prompt: "解释极限定义" });
+  assert.deepEqual(calls[17].data, { confirm: true });
 });
 
 test("media upload service reads nested data envelope and sends bearer token", async () => {
