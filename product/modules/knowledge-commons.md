@@ -2,7 +2,7 @@
 
 > 文档状态：工作稿（MVP 仅四频道帖子；目标规则待排期）
 > 对应总纲：[产品设计与业务规则](../product-design.md) 第 5.2 节
-> 代码现状：`backend/app/modules/community/`、前端 `pages/student/{forum,compose,note}` 已实现帖子列表/详情/发帖
+> 代码现状：`backend/app/modules/knowledge_commons/`、前端 `pages/student/{forum,compose,note}` 已实现帖子列表/详情/发帖
 > 关联待确认：Q02、Q08、Q09、Q10、Q15、Q20
 
 ## 1. 模块定位
@@ -84,10 +84,10 @@ SuperMath AI 按知识点归类 + 关联相似讨论 + 汇总回答要点
 
 ### 4.2 当前 MVP 功能与规则
 
-- **发帖**：`POST /api/student/forum/post`（student）；字段 `title` 4～128 字、`content` 4～5000 字、`channel ∈ {qa,checkin,share,mentor}`（默认 qa）、`course` 可选 ≤64 字；Service 对标题/正文 trim 并再次校验 ≥4 字、频道合法性；标题截断至 128、课程截断至 64（由 Pydantic 先限制）。
-- **发帖事务与事件**：同一事务插入 `forum_posts(status='published')` 并通过 `InsightPublicApi.record_activity(user_id, "forum_post", "forum_post", post_id, conn=conn)` 写 `learning_events`；任一失败整体回滚。
-- **列表**：`GET /api/student/forum?channel=`（student）；仅 `status='published'`，按 `created_at DESC, id DESC` 取最近 20 条；响应固定包含四频道 `{name,value,desc}` + posts；未识别的 channel 不报错，返回空列表；帖子字段 `id, author_id?, channel, course, title, content, reply_count, created_at`。
-- **详情**：`GET /api/student/forum/post/<id>`（student）；仅 published，否则 400“帖子不存在或已下架”。
+- **发帖**：`POST /api/knowledge-commons/forum/post`（student）；字段 `title` 4～128 字、`content` 4～5000 字、`channel ∈ {qa,checkin,share,mentor}`（默认 qa）、`course` 可选 ≤64 字；Service 对标题/正文 trim 并再次校验 ≥4 字、频道合法性；标题截断至 128、课程截断至 64（由 Pydantic 先限制）。
+- **发帖事务与事件**：同一事务插入 `forum_posts(status='published')` 并通过 `LearningArchivePublicApi.record_activity(user_id, "forum_post", "forum_post", post_id, conn=conn)` 写 `learning_events`；任一失败整体回滚。
+- **列表**：`GET /api/knowledge-commons/forum?channel=`（student）；仅 `status='published'`，按 `created_at DESC, id DESC` 取最近 20 条；响应固定包含四频道 `{name,value,desc}` + posts；未识别的 channel 不报错，返回空列表；帖子字段 `id, author_id?, channel, course, title, content, reply_count, created_at`。
+- **详情**：`GET /api/knowledge-commons/forum/post/<id>`（student）；仅 published，否则 400“帖子不存在或已下架”。
 - **前端搜索/草稿/展示**：论坛搜索为已加载帖子本地过滤（标题/摘要/频道标签/课程）；发帖草稿在 `onHide/onUnload` 保存、进入发帖页恢复，发布成功清理；`presenters/feed.js` 负责帖子卡片/封面/两列瀑布流/打开详情。
 - **当前边界**：无回复/评论、点赞、收藏、置顶、举报、审核、内容安全服务；非问答类打卡/分享仍保留；教师/管理员不能发帖；`reply_count` 预留但无写入；无知识卡/公共知识库/AI 归类/Lean；无作者昵称/头像冗余，前端以“同学 #ID”占位。
 
@@ -135,9 +135,9 @@ SuperMath AI 按知识点归类 + 关联相似讨论 + 汇总回答要点
 |---|---|
 | KC-C01 | 学生发布合法帖子（标题 4～128、正文 4～5000、四频道之一、课程 ≤64）成功返回 `{post_id}`；不足/超限/非法频道返回 400；非学生角色返回 403，未登录 401 |
 | KC-C02 | 发帖同一事务写入 `forum_posts` 与 `learning_events(event_type='forum_post', target_type='forum_post', target_id=post_id)`；事件写入失败时帖子不落库（事务回滚），成功后看板 `forum_posts` 计数增加 |
-| KC-C03 | `GET /api/student/forum` 只返回 published，按创建时间/ID 倒序最多 20 条；channel 过滤生效；响应含固定四频道 + posts；详情仅 published，否则 400 |
+| KC-C03 | `GET /api/knowledge-commons/forum` 只返回 published，按创建时间/ID 倒序最多 20 条；channel 过滤生效；响应含固定四频道 + posts；详情仅 published，否则 400 |
 | KC-C04 | 论坛页/发帖页/详情页流程：频道筛选、本地关键词搜索、帖子卡片展示、标题/正文 ≥4 才可发布、草稿自动保存/恢复/发布后清理、错误/空态可重试 |
-| KC-C05 | 页面通过 `services/community.js` 调用接口，不直连 `wx.request`；分享/发帖后返回社区可看到新帖；帖子卡/瀑布流由 `presenters/feed.js` 生成且测试通过 |
+| KC-C05 | 页面通过 `services/knowledge-commons.js` 调用接口，不直连 `wx.request`；分享/发帖后返回社区可看到新帖；帖子卡/瀑布流由 `presenters/feed.js` 生成且测试通过 |
 
 ### 5.2 目标规则验收【目标规则】（依赖 Q09/Q10/Q20 的条目确认后冻结）
 

@@ -4,7 +4,7 @@
 
 | 层级 | 后端位置/工具 | 前端位置/工具 | 验证目标 |
 |---|---|---|---|
-| 单元测试 | `backend/tests/test_core_security.py`、`test_identity_service.py`、`test_assessment_service.py`、`test_insight_service.py`、`test_media_service.py`；pytest | `frontend/tests/session.test.js`、`request.test.js`、`presenters.test.js`；`node --test` | 纯规则、Token/密码、服务编排、会话/请求/展示工具 |
+| 单元测试 | `backend/tests/test_core_security.py`、`test_identity_access_service.py`、`test_weekly_practice_service.py`、`test_learning_archive_service.py`、`test_media_upload_service.py`；pytest | `frontend/tests/session.test.js`、`request.test.js`、`presenters.test.js`；`node --test` | 纯规则、Token/密码、服务编排、会话/请求/展示工具 |
 | 契约测试 | `backend/tests/test_http_contract.py`；Flask test client + 真实容器/router + 替换 service 边界 | `frontend/tests/services.test.js` | HTTP 入参校验、认证/角色、响应统一包、DTO 序列化、错误处理、请求 URL/方法/请求体 |
 | 架构守护 | `backend/tests/test_architecture.py`、`frontend/tests/architecture.test.js` | 同左 | 后端目录仅包含 core 与 modules、core 不依赖 modules、跨模块仅 public、service 不导入他模块内部、页面不直连网络/登录缓存，不包含非当前版本的功能入口 |
 | MySQL 集成测试 | `backend/tests/test_integration_mysql.py`；`RUN_DB_TESTS=1` + 真实 MySQL 8 | — | Alembic 从空库迁移幂等、管理员 bootstrap、注册/登录/认证、出题/提交/批改/重批、排行、看板、论坛、资源、知识图谱、管理员授权、上传全流程 |
@@ -12,10 +12,10 @@
 ## 2. 本地执行
 
 ```bash
-# 后端：无需数据库即可运行 41 个单元/契约/架构测试（集成用例自动跳过）
+# 后端：无需数据库即可运行 43 个单元/契约/架构测试（集成用例自动跳过）
 cd backend
 python -m pytest
-python -m pytest tests/test_assessment_service.py -v
+python -m pytest tests/test_weekly_practice_service.py -v
 
 # 后端：真实 MySQL 集成（先准备空库/可清空库并设置 DB_* 环境变量）
 RUN_DB_TESTS=1 python -m pytest tests/test_integration_mysql.py -v
@@ -28,7 +28,7 @@ npm run test:frontend
 npm run check:docs
 ```
 
-> 本地 Python 3.9 与容器 Python 3.11 均受支持；CI 使用 3.11。当前基线：无数据库时后端 41 passed + 1 integration skipped，启用真实 MySQL 8 后后端 42 passed、`app` 覆盖率约 96%；前端 13 passed。
+> 本地 Python 3.9 与容器 Python 3.11 均受支持；CI 使用 3.11。当前基线：无数据库时后端 43 passed + 1 integration skipped（含骨架接口 501/参数校验契约测试），启用真实 MySQL 8 后集成测试由 CI 执行；前端 13 passed。
 
 ## 3. CI 流水线（.github/workflows/ci.yml）
 
@@ -40,7 +40,7 @@ npm run check:docs
 
 ### 4.1 后端
 
-- 不依赖数据库的 service 测试：使用 `FakeDb`（提供 `connection/transaction` 上下文管理器产出伪 `conn`）+ monkeypatch 模块 repository 函数，断言调用参数/事务内数据变化/异常分支；可参考 `test_assessment_service.py` 对分数增量的断言。
+- 不依赖数据库的 service 测试：使用 `FakeDb`（提供 `connection/transaction` 上下文管理器产出伪 `conn`）+ monkeypatch 模块 repository 函数，断言调用参数/事务内数据变化/异常分支；可参考 `test_weekly_practice_service.py` 对分数增量的断言。
 - HTTP 契约测试：使用 `app`/`client`/`container`/`token_service` fixtures，优先 monkeypatch `container.<module>.<method>` 返回固定数据，验证真实 router、Pydantic DTO、认证装饰器与全局错误包；禁止依赖数据库状态。
 - 涉及 SQL 正确性、唯一约束、外键、事务回滚、迁移幂等时必须写 MySQL 集成测试，不 mock 数据库。集成测试模块标记 `pytest.mark.skipif(RUN_DB_TESTS != "1")`，CI 强制开启。
 - 测试命名 `test_<behavior>_<expected>`，一个测试只验证一个行为；新业务规则至少包含正向、边界、失败路径。

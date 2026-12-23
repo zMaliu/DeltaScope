@@ -10,7 +10,7 @@
 
 ## 决策
 
-采用 Flask 单一部署单元与单个 MySQL 实例的模块化单体：`identity、assessment、community、learning、insight、media`，由 `core` 提供技术基座。模块间同步调用 `public.py` 暴露的 Protocol；不引入消息队列、事件总线、微服务网关或服务拆分。
+采用 Flask 单一部署单元与单个 MySQL 实例的模块化单体：`identity、weekly_practice、knowledge_commons、learning、learning_archive、media`，由 `core` 提供技术基座。（2026-12-23 按产品模块对齐后模块目录为 `identity_access、weekly_practice、knowledge_commons、learning_content、learning_archive、media_upload`，新增 `supermath_ai、interactive_study` 接口骨架。）模块间同步调用 `public.py` 暴露的 Protocol；不引入消息队列、事件总线、微服务网关或服务拆分。
 
 ## 后果
 

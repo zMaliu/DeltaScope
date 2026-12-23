@@ -11,7 +11,7 @@
 | 角色/存储键/频道/路由常量 | `core/constants.js` |
 | 请求/Bearer/错误/401 | `core/request.js` |
 | 登录态/角色守卫 | `core/session.js`、`core/page-guard.js` |
-| 接口封装 | `services/*.js`（auth/profile/admin/assessment/community/learning/insight/upload） |
+| 接口封装 | `services/*.js`（identity-access / weekly-practice / knowledge-commons / learning-content / learning-archive / media-upload / supermath-ai / interactive-study） |
 | 页面 | `pages/{auth,user,admin,student,teacher}/.../index.{js,json,wxml,wxss}`（17 页） |
 | 卡片/分列/搜索/模板 | `presenters/feed.js`、`templates/feed.wxml` |
 | 样式/日期/静态资源 | `styles/`、`utils/date.js`、`assets/` |
@@ -35,4 +35,4 @@ miniprogram/
 - [ ] 后端已启动且 `http://127.0.0.1:5051/health/live` 返回正常；真机调试把 `core/config.js::BASE_URL` 改为局域网地址，发布改 HTTPS 域名。
 - [ ] 学生注册/登录、教师认证/管理员授权、周题提交/批改、社区、资源与知识目录主流程可用。
 - [ ] 页面不直接调用 `wx.request/wx.uploadFile`、不写死 `/api/`、不直接读写登录存储键（`architecture.test.js` 检查）。
-- [ ] 当前 `services/upload.js` 直调 `wx.uploadFile` 并读取 token，属历史例外；新增功能优先走 `core/request.js`。
+- [ ] 当前 `services/media-upload.js` 直调 `wx.uploadFile` 并读取 token，属历史例外；新增功能优先走 `core/request.js`。

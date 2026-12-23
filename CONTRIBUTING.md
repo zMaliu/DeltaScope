@@ -35,7 +35,7 @@ Docker 本地启动可直接在根目录执行 `docker compose up -d --build`，
 ## 分支与提交
 
 - 主分支保持可部署；功能开发与架构优化按模块拆分为小 PR。
-- 提交信息推荐 Conventional Commits：`feat(assessment): ...`、`fix(identity): ...`、`perf(community): ...`、`docs: ...`、`chore(ci): ...`。
+- 提交信息推荐 Conventional Commits：`feat(weekly_practice): ...`、`fix(identity): ...`、`perf(knowledge_commons): ...`、`docs: ...`、`chore(ci): ...`。
 - 禁止提交真实密钥、`.env`、生产数据与用户上传文件。
 
 ## 代码评审关注点

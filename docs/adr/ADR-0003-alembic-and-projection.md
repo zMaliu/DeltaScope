@@ -14,7 +14,7 @@
 2. 管理员作为正式数据库用户：`users.role ENUM('student','teacher','admin')`，密码经 PBKDF2 入库，由 `bootstrap-admin` 创建；登录统一从用户表校验。
 3. 账号统一保存在 `account` 并建立唯一约束；不保存微信 openid。
 4. 建立外键与必要索引；`forum_posts.author_id` 可空以保留官方示例帖。
-5. 总分作为评估域的分数投影存放在 `student_scores`，由 `assessment` 独占写入，批改事务内按分数差值 UPSERT；`users` 不承载分数列。
+5. 总分作为评估域的分数投影存放在 `student_scores`，由 `weekly_practice` 独占写入，批改事务内按分数差值 UPSERT；`users` 不承载分数列。
 
 ## 后果
 

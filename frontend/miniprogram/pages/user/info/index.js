@@ -1,6 +1,5 @@
-const profileService = require("../../../services/profile");
-const insightService = require("../../../services/insight");
-const authService = require("../../../services/auth");
+const identityService = require("../../../services/identity-access");
+const learningArchiveService = require("../../../services/learning-archive");
 const session = require("../../../core/session");
 const CONFIG = require("../../../core/config");
 const { ROUTES } = require("../../../core/constants");
@@ -37,7 +36,7 @@ Page({
   },
   async loadProfile() {
     try {
-      const res = await profileService.getProfile();
+      const res = await identityService.getProfile();
       const profile = res.data || {};
       const phone = profile.phone || "";
       this.setData({
@@ -52,7 +51,7 @@ Page({
   },
   async loadStats() {
     try {
-      const res = await insightService.fetchLearningDashboard();
+      const res = await learningArchiveService.fetchLearningDashboard();
       const stats = (res.data && res.data.stats) || {};
       this.setData({
         stats: [
@@ -104,7 +103,7 @@ Page({
     }
     this.setData({ certifying: true, certError: "" });
     try {
-      const res = await authService.selectRole("teacher", teacherAuthCode);
+      const res = await identityService.selectRole("teacher", teacherAuthCode);
       const authData = res.data || {};
       const merged = { ...(session.getUser() || {}), ...this.data.userInfo, ...authData };
       delete merged.token;

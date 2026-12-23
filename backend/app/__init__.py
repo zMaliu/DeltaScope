@@ -42,6 +42,10 @@ def create_app(settings: Optional[Settings] = None, container: Optional[Containe
     def handle_api_error(error: ApiError):
         return jsonify(code=error.code, message=error.message), error.status_code
 
+    @app.errorhandler(NotImplementedError)
+    def handle_not_implemented_error(error: NotImplementedError):
+        return jsonify(code=501, message=str(error) or "功能尚未实现"), 501
+
     @app.errorhandler(PydanticValidationError)
     def handle_validation_error(error: PydanticValidationError):
         details = [

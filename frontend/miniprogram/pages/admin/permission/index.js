@@ -1,4 +1,4 @@
-const adminService = require("../../../services/admin");
+const identityService = require("../../../services/identity-access");
 const { ROLES } = require("../../../core/constants");
 const { requireRole } = require("../../../core/page-guard");
 
@@ -15,7 +15,7 @@ Page({
   },
   async searchUsers() {
     try {
-      const res = await adminService.searchUsers(this.data.keyword);
+      const res = await identityService.searchUsers(this.data.keyword);
       this.setData({ users: res.data || [] });
     } catch (error) {
       wx.showToast({ title: error.message || "查询失败", icon: "none" });
@@ -29,8 +29,8 @@ Page({
   },
   async changeRole(action, account) {
     try {
-      if (action === "grant") await adminService.grantTeacher(account);
-      else await adminService.revokeTeacher(account);
+      if (action === "grant") await identityService.grantTeacher(account);
+      else await identityService.revokeTeacher(account);
       wx.showToast({ title: "操作成功", icon: "success" });
       this.searchUsers();
     } catch (error) {

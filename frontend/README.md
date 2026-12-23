@@ -17,7 +17,7 @@ frontend/
 │   ├── README.md                 # 导入说明与目录速查
 │   ├── app.js / app.json / app.wxss / sitemap.json / project.config.json（private 配置不入库）
 │   ├── core/                     # config.js（BASE_URL/LOGO_URL）、constants.js（ROLES/STORAGE_KEYS/CHANNELS/ROUTES）、request.js、session.js、page-guard.js
-│   ├── services/                 # auth/profile/admin/assessment/community/learning/insight/upload
+│   ├── services/                 # 与 8 个产品模块一一对应（见下方服务表）
 │   ├── presenters/feed.js        # 卡片、瀑布流分列、搜索、打开详情
 │   ├── pages/                    # auth/user/admin/student/teacher 共 17 页
 │   ├── components/app-nav/ · custom-tab-bar/ · templates/feed.wxml · styles/ · utils/date.js · assets/
@@ -33,7 +33,7 @@ pages → core/page-guard（角色守卫） · presenters（展示模型） · u
 | 层 | 职责 | 约束 |
 |---|---|---|
 | `pages` | 页面数据、生命周期、事件、调用 service/session/guard | 不直接 `wx.request/wx.uploadFile`、不写死 `/api/` URL、不直接读写 `loginUser/authToken` 存储键 |
-| `services` | 封装各后端模块的 URL、HTTP 方法、请求字段 | 不操作页面 `this.data`、不改会话存储（`upload.js` 读取 token 为历史例外）；多数直接返回 `{code,data}` 信封 |
+| `services` | 封装各后端模块的 URL、HTTP 方法、请求字段 | 不操作页面 `this.data`、不改会话存储（`media-upload.js` 读取 token 为历史例外）；多数直接返回 `{code,data}` 信封 |
 | `core/request.js` | 统一前缀、JSON 请求、Bearer 注入、错误归一化、401 单次清理并跳登录 | 不解释业务字段；`unauthorizedRedirecting` 锁在 `session.activate()` 时复位 |
 | `core/session.js` | 登录态唯一读写口：`activate` 剥离 token 分存、`updateUser` 合并、`clear` 清理 | 不调用后端接口 |
 | `core/page-guard.js` / `constants.js` | 角色守卫、首页/登录落地映射；角色/存储键/频道/路由唯一常量源 | 前端守卫只做体验，权限校验在后端；新增常量集中登记 |
@@ -43,14 +43,16 @@ pages → core/page-guard（角色守卫） · presenters（展示模型） · u
 
 | service | 后端接口 | 主要页面 |
 |---|---|---|
-| `auth.js` | `POST /api/common/auth/{register,login,select-role}` | `auth/login`、`auth/register`、`user/info` |
-| `profile.js` | `GET/POST /api/common/profile/{me,update}` | `user/profile`、`user/info` |
-| `admin.js` | `GET /api/common/admin/users/search`、`POST /api/common/admin/role/teacher/{grant,revoke}` | `admin/permission` |
-| `assessment.js` | 学生：当前题/提交/结果；教师：发布/待批改/详情/批改 | `student/{hall,submit}`、`teacher/{list,detail,publish}` |
-| `community.js` | `GET/POST /api/student/forum*` | `student/{forum,compose,note}` |
-| `learning.js` | `GET /api/student/resources*`、`/knowledge-graph` | `student/{resources,graph,note}` |
-| `insight.js` | `GET /api/student/learning-dashboard`、`/api/common/ranking` | `student/{learning,ranking}`、`student/hall`、`user/info` |
-| `upload.js` | `POST /api/common/upload`（`wx.uploadFile`） | `student/submit`、`teacher/publish` |
+| `identity-access.js` | 注册/登录/角色/资料/管理员：`/api/identity-access/*` | `auth/login`、`auth/register`、`user/profile`、`user/info`、`admin/permission` |
+| `weekly-practice.js` | 学生：当前题/提交/结果；教师：发布/待批改/详情/批改：`/api/weekly-practice/*` | `student/{hall,submit}`、`teacher/{list,detail,publish}` |
+| `knowledge-commons.js` | `GET/POST /api/knowledge-commons/forum*` | `student/{forum,compose,note}` |
+| `learning-content.js` | `GET /api/learning-content/resources*`、`/knowledge-graph` | `student/{resources,graph,note}` |
+| `learning-archive.js` | `GET /api/learning-archive/dashboard`、`/api/learning-archive/ranking` | `student/{learning,ranking}`、`student/hall`、`user/info` |
+| `media-upload.js` | `POST /api/media-upload/upload`（`wx.uploadFile`） | `student/submit`、`teacher/publish` |
+| `supermath-ai.js` | `POST/GET /api/supermath-ai/tasks*`（接口骨架 501，暂未接入页面） | 规划：首页/三场景 AI 任务 |
+| `interactive-study.js` | `POST/GET /api/interactive-study/sessions*`（接口骨架 501，暂未接入页面） | 规划：交互研习会话页 |
+
+服务文件与后端模块/产品模块 slug 一一对应：`identity-access`、`weekly-practice`、`knowledge-commons`、`learning-content`、`learning-archive`、`media-upload`、`supermath-ai`、`interactive-study`。
 
 ### 页面地图（`app.json` 注册 17 页；路由常量在 `core/constants.js::ROUTES`）
 
@@ -78,7 +80,7 @@ pages → core/page-guard（角色守卫） · presenters（展示模型） · u
 
 - 新增页面：在 `pages/<角色>/<页面>/` 建 `index.{js,json,wxml,wxss}` → 在 `app.json` 注册 → 在 `ROUTES` 登记 → 经 `services/*` 访问后端 → 在 `onLoad/onShow` 调用 `requireRole` 并处理 `null` → 同步更新本 README 页面地图与 `architecture.test.js`（当前断言页面数为 17）。
 - 新增接口：先改对应 `services/*.js` 并补 `services.test.js`（URL/方法/snake_case 请求体/上传契约），页面只消费 service；登录态变更只经 `session.activate/updateUser/clear`；常量集中到 `core/constants.js`；设计变量在 `styles/tokens.wxss`。
-- 已知边界：① `services/upload.js` 直调 `wx.uploadFile`，未走 `core/request.js` 的 401 处理与统一错误对象；② `presenters/feed.js::openCard` 含导航副作用；③ services 多数返回完整 `{code,data}` 信封，解包/图片 URL 拼接仍在页面；④ `architecture.test.js` 仅做部分正则检查；⑤ 当前 17 页不含产品 v2.0 的 SuperMath AI/知识卡/交互研习/错题库/课程等目标页面。
+- 已知边界：① `services/media-upload.js` 直调 `wx.uploadFile`，未走 `core/request.js` 的 401 处理与统一错误对象；② `presenters/feed.js::openCard` 含导航副作用；③ services 多数返回完整 `{code,data}` 信封，解包/图片 URL 拼接仍在页面；④ `architecture.test.js` 仅做部分正则检查；⑤ 当前 17 页不含产品 v2.0 的 SuperMath AI/知识卡/交互研习/错题库/课程等目标页面。
 
 ## 5. 相关入口
 

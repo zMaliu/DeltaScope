@@ -42,14 +42,14 @@ product/
 
 | 模块文档 | 产品模块 | 对应代码（现状） | 文档状态 |
 |---|---|---|---|
-| [supermath-ai.md](modules/supermath-ai.md) | SuperMath AI 智能中枢 | 暂无（规划中的 AI/Agent 编排模块） | 工作稿 |
-| [weekly-practice.md](modules/weekly-practice.md) | 周题精练 | `backend/app/modules/assessment`；学生/教师周题页面 | 工作稿（MVP 部分已实现） |
-| [knowledge-commons.md](modules/knowledge-commons.md) | 智库共研 | `backend/app/modules/community`（当前只有帖子） | 工作稿（MVP 仅帖子） |
-| [interactive-study.md](modules/interactive-study.md) | 交互研习 | 暂无（规划中的新模块与页面） | 工作稿（全为目标规则） |
-| [learning-archive.md](modules/learning-archive.md) | 个人学习档案 / 学情洞察 | `backend/app/modules/insight`（当前计数/看板/排行） | 工作稿（MVP 仅部分） |
-| [identity-access.md](modules/identity-access.md) | 身份、课程与权限 | `backend/app/modules/identity`（当前无课程/教学班） | 工作稿（MVP 账号角色已实现） |
-| [learning-content.md](modules/learning-content.md) | 学习内容与知识图谱 | `backend/app/modules/learning` | 工作稿（MVP 目录/节点已实现） |
-| [media-upload.md](modules/media-upload.md) | 图片上传与访问 | `backend/app/modules/media`、`frontend/miniprogram/services/upload.js` | 工作稿（MVP 上传/读取已实现） |
+| [supermath-ai.md](modules/supermath-ai.md) | SuperMath AI 智能中枢 | `backend/app/modules/supermath_ai/` 接口骨架（501），业务未实现 | 工作稿 |
+| [weekly-practice.md](modules/weekly-practice.md) | 周题精练 | `backend/app/modules/weekly_practice`；学生/教师周题页面 | 工作稿（MVP 部分已实现） |
+| [knowledge-commons.md](modules/knowledge-commons.md) | 智库共研 | `backend/app/modules/knowledge_commons`（当前只有帖子） | 工作稿（MVP 仅帖子） |
+| [interactive-study.md](modules/interactive-study.md) | 交互研习 | `backend/app/modules/interactive_study/` 接口骨架（501），业务未实现；暂无页面 | 工作稿（全为目标规则） |
+| [learning-archive.md](modules/learning-archive.md) | 个人学习档案 / 学情洞察 | `backend/app/modules/learning_archive`（当前计数/看板/排行） | 工作稿（MVP 仅部分） |
+| [identity-access.md](modules/identity-access.md) | 身份、课程与权限 | `backend/app/modules/identity_access`（当前无课程/教学班） | 工作稿（MVP 账号角色已实现） |
+| [learning-content.md](modules/learning-content.md) | 学习内容与知识图谱 | `backend/app/modules/learning_content` | 工作稿（MVP 目录/节点已实现） |
+| [media-upload.md](modules/media-upload.md) | 图片上传与访问 | `backend/app/modules/media_upload`、`frontend/miniprogram/services/media-upload.js` | 工作稿（MVP 上传/读取已实现） |
 
 > 说明：模块文档为**工作稿（待评审）**，不替代总纲；依赖 Qxx 的待确认条款在确认前不作为开发验收依据。代码模块名与产品场景名的完整对照见根 [README](../README.md#22-产品名称与代码模块对照)。
 

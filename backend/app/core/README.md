@@ -12,7 +12,7 @@
 | `errors.py` | 业务异常体系 | `ApiError(message,status_code=400,code=400)`；子类 `AuthenticationError`(401)、`AuthorizationError`(403)、`ConflictError`(409)；由 `app/__init__.py` 全局错误处理器映射 HTTP JSON |
 | `http.py` | 请求/响应辅助 | `json_object()` 要求 body 是 JSON 对象；`validated_json(model)` 用 Pydantic 模型校验并返回 `.dict()`；`ok(data)` 返回 `{"code":0,"data":...}` |
 | `auth.py` | 认证装饰器 | `auth_required(role=None)` 解析 `Authorization: Bearer`，调用 `TokenService.verify_token`，校验 `user_id` 与角色集合，写入 `g.user_id/g.user_role/g.auth_payload`；角色不匹配抛 403；无身份 Header 回退 |
-| `clock.py` | 时钟类型 | `Clock = Callable[[], datetime]`；`system_clock()` 返回 `datetime.now()`（无时区）；目前仅 `assessment` 注入使用，其他时间仍由数据库 `NOW()` 产生 |
+| `clock.py` | 时钟类型 | `Clock = Callable[[], datetime]`；`system_clock()` 返回 `datetime.now()`（无时区）；目前仅 `weekly_practice` 注入使用，其他时间仍由数据库 `NOW()` 产生 |
 | `security/passwords.py` | 密码哈希/校验 | `hash_password`：PBKDF2-HMAC-SHA256、600,000 次迭代、16 字节随机盐，格式 `pbkdf2_sha256$iterations$salt$hex`；`verify_password` 兼容历史无盐 SHA-256（只读兼容，登录后不自动升级）；比较使用 `hmac.compare_digest` |
 | `security/tokens.py` | 令牌签发/校验 | `TokenService(secret, expires_in)`；`create_token(payload, expires_in=None)` 生成 `base64url(payload).hex_hmac_sha256`，自动写入 `exp`；`verify_token` 校验签名（常量时间）、JSON 结构、过期时间；默认有效期 7 天（604800 秒） |
 
@@ -29,7 +29,7 @@
 ### 2.2 事务边界
 
 - 只读：`with self._db.connection() as conn:`；写：`with self._db.transaction() as conn:`；同一事务内所有 repository 调用必须传同一个 `conn`。
-- 跨模块共同写入由发起模块开事务，把 `conn` 传给其他模块的 public 方法（示例：`community.publish_forum_post` → `insight.record_activity(..., conn=conn)`）。
+- 跨模块共同写入由发起模块开事务，把 `conn` 传给其他模块的 public 方法（示例：`knowledge_commons.publish_forum_post` → `learning_archive.record_activity(..., conn=conn)`）。
 - 当前每次 `connection()`/`transaction()` 新建连接，一次请求可能建立多条连接；后续可在 `Database` 内部替换为连接池而不改 Service 接口。
 
 ### 2.3 认证与令牌
@@ -40,7 +40,7 @@
 
 ### 2.4 错误与响应
 
-- 业务层可直接抛 `ValueError("中文原因")` → 全局处理器返回 400；需要 401/403/409/业务码时使用 `ApiError` 子类。
+- 业务层可直接抛 `ValueError("中文原因")` → 全局处理器返回 400；需要 401/403/409/业务码时使用 `ApiError` 子类；骨架模块 `supermath_ai`/`interactive_study` 抛 `NotImplementedError` → 全局处理器返回 501（仅用于未实现接口，不得用于正常业务）。
 - 路由返回 `ok(DtoModel(**data).dict())`；未知异常统一 500，不返回堆栈，仅返回 `request_id` 并记录服务端日志。
 
 ## 3. 测试与修改指引
@@ -54,6 +54,6 @@
 ## 4. 已知边界
 
 - 无连接池；`Database` 每次上下文新建连接，规模增长时优先替换内部实现。
-- 时间口径未统一：`clock.py` 只被 `assessment` 使用，其他业务仍用数据库 `NOW()`；无时区原始时间在容器/用户时区不一致时会产生周界和截止偏差。
+- 时间口径未统一：`clock.py` 只被 `weekly_practice` 使用，其他业务仍用数据库 `NOW()`；无时区原始时间在容器/用户时区不一致时会产生周界和截止偏差。
 - 令牌为自研 HMAC 紧凑格式，非标准 JWT；无刷新令牌、无吊销列表、无版本号。
 - 认证错误（过期/无效）统一 401 由上层 `AuthenticationError` 表达；旧令牌角色不回查。

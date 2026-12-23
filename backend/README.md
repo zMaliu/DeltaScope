@@ -30,13 +30,14 @@ backend/
 │   ├── __init__.py              # create_app(settings, container)：蓝图、request_id、全局错误处理、健康检查
 │   ├── container.py             # 唯一组合根：装配 Database/TokenService/Service/Blueprint
 │   ├── core/README.md           # 技术基座（config/database/errors/http/auth/clock/security）
-│   └── modules/README.md        # 六业务模块索引、规则、新增模块检查表
-│       └── identity/ assessment/ community/ learning/ insight/ media/   # 每目录含 README 与分层代码
+│   └── modules/README.md        # 8 个产品模块索引、规则、新增模块检查表
+│       ├── identity_access/ weekly_practice/ knowledge_commons/ learning_content/ learning_archive/ media_upload/
+│       └── supermath_ai/ interactive_study/   # 目标模块接口骨架（401/403 鉴权后返回 501，业务未实现）
 ├── migrations/README.md         # Alembic env、versions（schema 唯一来源）
 └── tests/README.md              # 单元/契约/架构/MySQL 集成测试
 ```
 
-每个业务模块固定分层：`router.py`（HTTP/鉴权/DTO）→ `schemas.py`（Pydantic 请求/响应）→ `service.py`（业务规则/事务/跨模块调用）→ `repository.py`（参数化 SQL，只接收 `conn`）；跨模块读取另提供 `public.py` Protocol，`assessment` 另有 `models.py`。模块细节看各自 README。
+已实现业务模块固定分层：`router.py`（HTTP/鉴权/DTO）→ `schemas.py`（Pydantic 请求/响应）→ `service.py`（业务规则/事务/跨模块调用）→ `repository.py`（参数化 SQL，只接收 `conn`）；跨模块读取另提供 `public.py` Protocol，`weekly_practice` 另有 `models.py`。`supermath_ai`、`interactive_study` 目前只有 `router.py / schemas.py / service.py / README.md` 接口骨架，Service 抛 `NotImplementedError`，全局处理器返回 501。模块细节看各自 README。
 
 ## 4. 架构规则
 
@@ -46,25 +47,27 @@ backend/
      → repository(conn, SQL) → MySQL
 ```
 
-- **依赖方向无环**：`community → insight → assessment / identity`；`learning`、`media` 只依赖 core；`core` 不导入任何 `app.modules`。
+- **依赖方向无环**：`knowledge_commons → learning_archive → weekly_practice / identity_access`；`learning_content`、`media_upload` 只依赖 core；`supermath_ai`、`interactive_study` 为无运行时依赖的骨架；`core` 不导入任何 `app.modules`。
 - **跨模块只允许导入 `app.modules.<other>.public`**；不能导入其他模块的 service/repository/router/schemas/models；`backend/tests/test_architecture.py` 做 AST 导入守护。
 - **事务边界在 Service**：写用例 `with self._db.transaction() as conn:`，同一事务内所有 repository 复用同一 `conn`；只读用 `connection()`；Repository 不 commit/rollback、不访问 Flask `g/request`。
-- **数据所有权**：每张表只有一个写入方；派生总分 `student_scores` 由 `assessment` 独占维护；跨模块共同写入（如 community 发帖 + insight 事件）共享调用方 `conn`。
-- **响应/错误**：成功 `{"code":0,"data":...}`；`ApiError` 子类映射 401/403/409/400，`ValueError→400`，Pydantic 校验→400 带 `errors`，未知异常→500 并记录 `request_id`；所有响应带 `X-Request-ID`、`X-Content-Type-Options: nosniff`。
+- **数据所有权**：每张表只有一个写入方；派生总分 `student_scores` 由 `weekly_practice` 独占维护；跨模块共同写入（如 knowledge_commons 发帖 + learning_archive 事件）共享调用方 `conn`。
+- **响应/错误**：成功 `{"code":0,"data":...}`；`ApiError` 子类映射 401/403/409/400，`ValueError→400`，Pydantic 校验→400 带 `errors`，`NotImplementedError→501`（骨架接口），未知异常→500 并记录 `request_id`；所有响应带 `X-Request-ID`、`X-Content-Type-Options: nosniff`。
 - **认证**：自研 HMAC-SHA256 Bearer 令牌（`base64url(payload).hexsign`，默认 7 天）；`auth_required(role)` 只校验令牌声明，不回查数据库。
 
 ## 5. 模块索引
 
 | 模块 | 职责 | 拥有的数据 | 对外 HTTP | 文档 |
 |---|---|---|---|---|
-| `identity` | 注册/登录/角色/资料/管理员 bootstrap | `users` | `/api/common`（auth/profile/admin） | [README](app/modules/identity/README.md) |
-| `assessment` | 周题发布、提交、批改/重批、总分投影 | `questions`、`submissions`、`student_scores` | `/api/student`、`/api/teacher` 题目/答卷 | [README](app/modules/assessment/README.md) |
-| `community` | 论坛四频道列表/详情/发帖 | `forum_posts` | `/api/student/forum*` | [README](app/modules/community/README.md) |
-| `learning` | 学习资源、知识图谱 | `learning_resources`、`knowledge_nodes` | `/api/student/resources*`、`knowledge-graph` | [README](app/modules/learning/README.md) |
-| `insight` | 学习事件、学情看板、排行榜读模型 | `learning_events` | `/api/common/ranking`、`/api/student/learning-dashboard` | [README](app/modules/insight/README.md) |
-| `media` | 图片上传与静态访问 | `UPLOADS_DIR` 文件 | `/api/common/upload`、`/uploads/*` | [README](app/modules/media/README.md) |
+| `identity_access` | 注册/登录/角色/资料/管理员 bootstrap | `users` | `/api/identity-access`（auth/profile/admin） | [README](app/modules/identity_access/README.md) |
+| `weekly_practice` | 周题发布、提交、批改/重批、总分投影 | `questions`、`submissions`、`student_scores` | `/api/weekly-practice/student`、`/api/weekly-practice/teacher` | [README](app/modules/weekly_practice/README.md) |
+| `knowledge_commons` | 论坛四频道列表/详情/发帖 | `forum_posts` | `/api/knowledge-commons` | [README](app/modules/knowledge_commons/README.md) |
+| `learning_content` | 学习资源、知识图谱 | `learning_resources`、`knowledge_nodes` | `/api/learning-content` | [README](app/modules/learning_content/README.md) |
+| `learning_archive` | 学习事件、学情看板、排行榜读模型 | `learning_events` | `/api/learning-archive` | [README](app/modules/learning_archive/README.md) |
+| `media_upload` | 图片上传与静态访问 | `UPLOADS_DIR` 文件 | `/api/media-upload`、`/uploads/*` | [README](app/modules/media_upload/README.md) |
+| `supermath_ai` | **接口骨架（501）**：目标 AI 任务调度/验证状态/学习记忆 | 目标表未建 | `/api/supermath-ai` | [README](app/modules/supermath_ai/README.md) |
+| `interactive_study` | **接口骨架（501）**：目标三阶段研习会话/步骤 | 目标表未建 | `/api/interactive-study` | [README](app/modules/interactive_study/README.md) |
 
-公共 Protocol：`identity.list_student_basics()`；`assessment` 提供提交统计、周批改汇总、总分映射；`insight.record_activity(..., conn=None)`。详见 [模块索引](app/modules/README.md)。
+公共 Protocol：`identity_access.list_student_basics()`；`weekly_practice` 提供提交统计、周批改汇总、总分映射；`learning_archive.record_activity(..., conn=None)`。详见 [模块索引](app/modules/README.md)。
 
 ## 6. 配置与扩展
 

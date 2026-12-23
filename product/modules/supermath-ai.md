@@ -2,7 +2,7 @@
 
 > 文档状态：工作稿（待评审）
 > 对应总纲：[产品设计与业务规则](../product-design.md) 第 3.4、4、6 章
-> 代码现状：当前无 LLM/Agent/OCR/RAG/Lean 代码；当前 17 页为 MVP，SuperMath AI 相关均为【目标规则】
+> 代码现状：已建 `backend/app/modules/supermath_ai/` 接口骨架（`/api/supermath-ai/tasks*`，认证/校验后返回 501）与 `services/supermath-ai.js`；无 LLM/Agent/OCR/RAG/Lean 业务代码；当前 17 页为 MVP，SuperMath AI 相关均为【目标规则】
 > 关联待确认：Q01、Q02、Q06、Q11、Q13、Q14、Q18、Q19、Q20
 
 ## 1. 模块定位

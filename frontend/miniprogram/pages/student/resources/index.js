@@ -1,4 +1,4 @@
-const learningService = require("../../../services/learning");
+const learningContentService = require("../../../services/learning-content");
 const { resourceCard, matches, openCard } = require("../../../presenters/feed");
 
 Page({
@@ -21,7 +21,7 @@ Page({
     this._requestId = requestId;
     this.setData({ loading: true, loadError: "" });
     try {
-      const res = await learningService.fetchResources(category || "");
+      const res = await learningContentService.fetchResources(category || "");
       if (requestId !== this._requestId) return;
       this._resources = (res.data.resources || []).map(resourceCard);
       this.setData({

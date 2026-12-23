@@ -1,4 +1,4 @@
-const authService = require("../../../services/auth");
+const identityService = require("../../../services/identity-access");
 const session = require("../../../core/session");
 const CONFIG = require("../../../core/config");
 const { ROUTES } = require("../../../core/constants");
@@ -29,7 +29,7 @@ Page({
     }
     this.setData({ loading: true });
     try {
-      const res = await authService.register({ phone, password, role: "student" });
+      const res = await identityService.register({ phone, password, role: "student" });
       session.activate(res.data);
       wx.showToast({ title: "账号创建成功", icon: "success" });
       wx.reLaunch({ url: ROUTES.PROFILE });

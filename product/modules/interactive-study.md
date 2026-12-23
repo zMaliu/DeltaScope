@@ -2,7 +2,7 @@
 
 > 文档状态：工作稿（全部为目标规则，当前无代码/页面）
 > 对应总纲：[产品设计与业务规则](../product-design.md) 第 5.3 节、4.4、4.6
-> 代码现状：暂无后端模块与前端页面；`product/reference/presentation/media/wechat-ui-concept-4-v2.jpg` 为目标概念图
+> 代码现状：已建 `backend/app/modules/interactive_study/` 接口骨架（`/api/interactive-study/sessions*`，认证/校验后返回 501）与 `services/interactive-study.js`；暂无业务实现与前端页面；`product/reference/presentation/media/wechat-ui-concept-4-v2.jpg` 为目标概念图
 > 关联待确认：Q02、Q05、Q08、Q11、Q12、Q13、Q14、Q15、Q19
 
 ## 1. 模块定位

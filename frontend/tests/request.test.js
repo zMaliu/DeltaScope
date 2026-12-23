@@ -30,10 +30,10 @@ test("request injects bearer token and never sends identity headers", async () =
   const session = require("../miniprogram/core/session");
   const { request } = require("../miniprogram/core/request");
   session.activate({ user_id: 3, role: "teacher", token: "abc" });
-  const result = await request({ url: "/api/teacher/submissions/pending" });
+  const result = await request({ url: "/api/weekly-practice/teacher/submissions/pending" });
   assert.deepEqual(result, { code: 0, data: { ok: true } });
   const options = calls.request[0];
-  assert.equal(options.url, "http://127.0.0.1:5051/api/teacher/submissions/pending");
+  assert.equal(options.url, "http://127.0.0.1:5051/api/weekly-practice/teacher/submissions/pending");
   assert.equal(options.header.Authorization, "Bearer abc");
   assert.equal(options.header["X-User-Id"], undefined);
   assert.equal(options.header["X-User-Role"], undefined);

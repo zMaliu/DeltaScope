@@ -1,5 +1,5 @@
-const assessmentService = require("../../../services/assessment");
-const { uploadFile } = require("../../../services/upload");
+const weeklyPracticeService = require("../../../services/weekly-practice");
+const { uploadFile } = require("../../../services/media-upload");
 const CONFIG = require("../../../core/config");
 const { ROLES } = require("../../../core/constants");
 const { requireRole } = require("../../../core/page-guard");
@@ -69,7 +69,7 @@ Page({
     const deadlineStr = `${deadlineDate} ${deadlineTime}:00`;
     this.setData({ loading: true });
     try {
-      await assessmentService.publishQuestion({
+      await weeklyPracticeService.publishQuestion({
         title: `本周新题(${deadlineDate})`,
         content: "请看图作答",
         image_urls: imageUrls,

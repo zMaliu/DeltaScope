@@ -1,4 +1,4 @@
-const authService = require("../../../services/auth");
+const identityService = require("../../../services/identity-access");
 const session = require("../../../core/session");
 const CONFIG = require("../../../core/config");
 const { ROUTES } = require("../../../core/constants");
@@ -48,7 +48,7 @@ Page({
     }
     this.setData({ loading: true });
     try {
-      const res = await authService.login({ account, password });
+      const res = await identityService.login({ account, password });
       const user = session.activate(res.data);
       wx.reLaunch({ url: landingAfterLogin(user.role) });
     } catch (error) {

@@ -1,6 +1,6 @@
 # 观微元 DeltaScope 架构设计
 
-> 版本：1.0（模块化单体）
+> 版本：2.0（模块化单体，按产品模块对齐）
 > 产品目标与业务规则见 [产品设计与业务规则](../product/product-design.md)；本文描述当前代码架构与演进边界。
 > 决策记录见 [ADR-0001](adr/ADR-0001-modular-monolith.md) ～ [ADR-0004](adr/ADR-0004-frontend-core-services-session.md)。
 
@@ -16,8 +16,9 @@
 ┌──────────────────────────── 微信小程序 ────────────────────────────┐
 │ pages（页面状态、事件、WXML/WXSS）                                  │
 │    ↓ 只调用                                                         │
-│ services（auth/profile/admin/assessment/community/learning/        │
-│           insight/upload，按后端业务模块封装接口）                  │
+│ services（identity-access / weekly-practice / knowledge-commons /   │
+│           interactive-study / learning-archive / learning-content / │
+│           media-upload / supermath-ai，与产品模块一一对应）          │
 │    ↓                                                               │
 │ core：config / constants / request / session / page-guard          │
 │ presenters：feed 卡片展示模型；utils：date 等纯工具                 │
@@ -30,12 +31,14 @@
 │  app/container.py  Container 组合根：装配依赖与注册路由             │
 │                                                                    │
 │  modules/                                                          │
-│   ├─ identity   路由 → IdentityService → identity.repository       │
-│   ├─ assessment 路由 → AssessmentService → assessment.repository   │
-│   ├─ community  路由 → CommunityService  → community.repository    │
-│   ├─ learning   路由 → LearningService   → learning.repository     │
-│   ├─ insight    路由 → InsightService    → insight.repository      │
-│   └─ media      路由 → MediaService（文件系统存储）                │
+│   ├─ identity_access   路由 → IdentityAccessService → repository           │
+│   ├─ weekly_practice   路由 → WeeklyPracticeService → repository           │
+│   ├─ knowledge_commons 路由 → KnowledgeCommonsService → repository         │
+│   ├─ learning_content  路由 → LearningContentService → repository          │
+│   ├─ learning_archive  路由 → LearningArchiveService → repository          │
+│   ├─ media_upload      路由 → MediaUploadService（文件系统存储）           │
+│   ├─ supermath_ai      接口骨架（501，规划中的 AI/Agent 编排）             │
+│   └─ interactive_study 接口骨架（501，规划中的交互研习）                   │
 │                                                                    │
 │  core/：Settings、Database/UnitOfWork、errors、http、auth、clock、  │
 │         security（passwords/tokens）                               │
@@ -79,7 +82,7 @@ backend/
 │       ├── schemas.py           # Pydantic 请求模型与响应 DTO
 │       ├── service.py           # 用例编排、业务规则、事务边界、跨模块 public 调用
 │       ├── repository.py        # 参数化 SQL、行映射；接收 conn，不 commit
-│       ├── models.py            # 领域数据对象（仅 assessment 需要）
+│       ├── models.py            # 领域数据对象（仅 weekly_practice 需要）
 │       ├── public.py            # 对其他模块公开的 Protocol / 跨模块查询契约
 │       └── README.md            # 模块职责、接口、数据所有权、测试提示
 └── tests/                       # pytest：单元、HTTP 契约、架构守护、MySQL 集成
@@ -91,24 +94,26 @@ backend/
 |---|---|---|
 | `Settings` | 一次性从环境变量构建不可变配置；提供 `db_config` 与 `validate_production_config` | 不在业务模块读取环境变量；生产强制 DB 密码、≥32 位 TOKEN_SECRET、ADMIN_PASSWORD、TEACHER_AUTH_CODE、非 debug、非 root 数据库账号；生产缺少 TOKEN_SECRET 时不会随机补值 |
 | `Database` | 每次创建 PyMySQL DictCursor 连接；`connection()` 只读关闭；`transaction()` 成功 commit、异常 rollback、最终 close | 作为 UnitOfWork 边界由 service 使用，repository 只接收 `conn` |
-| `TokenService` | HMAC-SHA256 签名、过期校验、常量时间比较 | 由组合根注入 IdentityService 与 `app.extensions["token_service"]` |
+| `TokenService` | HMAC-SHA256 签名、过期校验、常量时间比较 | 由组合根注入 IdentityAccessService 与 `app.extensions["token_service"]` |
 | `auth_required(role)` | 从 `Authorization: Bearer` 解析令牌，写入 `g.user_id/g.user_role/g.auth_payload` | 仅校验令牌声明；已不存在 Header 身份回退 |
 | 错误与响应 | `ApiError` 子类映射 HTTP 状态；`ValueError→400`、Pydantic→400 带明细、HTTPException→JSON、未知异常→500 隐藏细节并记录 request_id | 成功统一 `ok(data) → {"code":0,"data":data}` |
 
 ### 3.2 组合根与依赖注入
 
-`Container(settings)` 手工装配全部对象：`Database`、`TokenService`、各模块 service、MediaService，并通过 `blueprints()` 为每个 service 构造路由闭包。`create_app(settings=None, container=None)` 只负责注册蓝图、请求钩子、错误处理器和健康检查；测试可以传入自定义 `Settings` 与 `Container`，或直接替换容器内 service 方法。不引入 DI 框架。
+`Container(settings)` 手工装配全部对象：`Database`、`TokenService`、六个已实现模块的 service（`identity_access / weekly_practice / knowledge_commons / learning_content / learning_archive / media_upload`）以及两个目标模块骨架 `SuperMathAiService / InteractiveStudyService`，并通过 `blueprints()` 为每个 service 构造路由闭包（骨架路由返回 501）。`create_app(settings=None, container=None)` 只负责注册蓝图、请求钩子、错误处理器和健康检查；测试可以传入自定义 `Settings` 与 `Container`，或直接替换容器内 service 方法。不引入 DI 框架。
 
 ## 4. 业务模块与数据所有权
 
 | 模块 | 用例职责 | 拥有的表 | 对外公开能力（`public.py`） | 路由前缀 |
 |---|---|---|---|---|
-| `identity` | 注册、登录、角色切换/教师认证、管理员用户搜索与角色授予/撤销、个人资料、bootstrap 管理员 | `users` | `IdentityPublicApi.list_student_basics()` | `/api/common` 的 auth/profile/admin 路由 |
-| `assessment` | 出题、当前题、提交、结果、待批改/详情、批改与重批、分数投影维护 | `questions`、`submissions`、`student_scores` | `AssessmentPublicApi`：学生提交统计、周批改汇总、总分映射 | `/api/student`、`/api/teacher` 的题目/答卷路由 |
-| `community` | 论坛频道、帖子列表/详情/发布；发布时调用 insight 记录活动 | `forum_posts` | 无跨模块读取 | `/api/student/forum*` |
-| `learning` | 资源中心/详情、知识图谱 | `learning_resources`、`knowledge_nodes` | 无 | `/api/student/resources*`、`/knowledge-graph` |
-| `insight` | 学习事件写入与计数、学情看板、排行榜读模型组合 | `learning_events` | `InsightPublicApi.record_activity(..., conn=None)` | `/api/common/ranking`、`/api/student/learning-dashboard` |
-| `media` | 上传校验/保存、文件访问 | 无（文件系统 `UPLOADS_DIR`） | 无 | `/api/common/upload`、`/uploads/<path>` |
+| `identity_access` | 注册、登录、角色切换/教师认证、管理员用户搜索与角色授予/撤销、个人资料、bootstrap 管理员 | `users` | `IdentityAccessPublicApi.list_student_basics()` | `/api/identity-access` |
+| `weekly_practice` | 出题、当前题、提交、结果、待批改/详情、批改与重批、分数投影维护 | `questions`、`submissions`、`student_scores` | `WeeklyPracticePublicApi`：学生提交统计、周批改汇总、总分映射 | `/api/weekly-practice/student`、`/api/weekly-practice/teacher` |
+| `knowledge_commons` | 论坛频道、帖子列表/详情/发布；发布时调用 learning_archive 记录活动 | `forum_posts` | 无跨模块读取 | `/api/knowledge-commons` |
+| `learning_content` | 资源中心/详情、知识图谱 | `learning_resources`、`knowledge_nodes` | 无 | `/api/learning-content` |
+| `learning_archive` | 学习事件写入与计数、学情看板、排行榜读模型组合 | `learning_events` | `LearningArchivePublicApi.record_activity(..., conn=None)` | `/api/learning-archive` |
+| `media_upload` | 上传校验/保存、文件访问 | 无（文件系统 `UPLOADS_DIR`） | 无 | `/api/media-upload`、`/uploads/<path>` |
+| `supermath_ai` | 目标：AI 任务路由/工具调度/验证状态/学习记忆；**当前仅接口骨架（501）** | 目标表未建 | 暂无 | `/api/supermath-ai` |
+| `interactive_study` | 目标：三阶段交互研习会话/步骤/完成；**当前仅接口骨架（501）** | 目标表未建 | 暂无 | `/api/interactive-study` |
 
 ### 4.1 依赖方向
 
@@ -116,16 +121,17 @@ backend/
                  ┌────────────┐
                  │   core     │◀──── 所有模块只依赖 core 的机制
                  └────────────┘
-identity ◀── assessment ◀── insight ◀── community
-    ▲                           ▲
-    └───────────────────────────┘
+identity_access ◀── weekly_practice ◀── learning_archive ◀── knowledge_commons
+       ▲                                ▲
+       └────────────────────────────────┘
 
-learning：仅依赖 core（无跨模块依赖）
-media：仅依赖 core（Settings/文件系统）
+learning_content：仅依赖 core（无跨模块依赖）
+media_upload：仅依赖 core（Settings/文件系统）
+supermath_ai、interactive_study：接口骨架，无运行时依赖；目标实现时只通过各模块 public Protocol 协作
 ```
 
-- `insight` 通过 `assessment.public.AssessmentPublicApi` 与 `identity.public.IdentityPublicApi` **在应用层组合读模型**，不跨模块 JOIN 业务表。
-- `community` 发帖事务内调用 `insight.record_activity(..., conn=conn)`，复用同一连接保持原子性。
+- `learning_archive` 通过 `weekly_practice.public.WeeklyPracticePublicApi` 与 `identity_access.public.IdentityAccessPublicApi` **在应用层组合读模型**，不跨模块 JOIN 业务表。
+- `knowledge_commons` 发帖事务内调用 `learning_archive.record_activity(..., conn=conn)`，复用同一连接保持原子性。
 - 依赖必须无环。
 
 ### 4.2 强制依赖规则（由 `backend/tests/test_architecture.py` 检查）
@@ -135,20 +141,21 @@ media：仅依赖 core（Settings/文件系统）
 3. 跨模块同步调用公开 Protocol；不引入事件总线（决策见 ADR-0001）。
 4. 路由只做 HTTP 解析、权限、DTO 响应；禁止 SQL/文件写入业务。
 5. Service 拥有事务边界；Repository 只接收 `conn` 并执行 SQL，不提交事务、不写业务规则。
-6. 一个业务概念只能有一个模块写入；派生分数由 assessment 维护在 `student_scores` 投影，身份模块 `users` 不存储 `total_score`。
-7. 新的外部依赖应放在 `core` 能力或对应模块的适配层；现阶段没有未使用的预留接口。
+6. 一个业务概念只能有一个模块写入；派生分数由 `weekly_practice` 维护在 `student_scores` 投影，身份模块 `users` 不存储 `total_score`。
+7. 新的外部依赖应放在 `core` 能力或对应模块的适配层；不提前预留未使用接口。唯一例外是 `supermath_ai`、`interactive_study` 两个已评审的目标模块接口骨架：路由经认证/校验后返回 501，不伪造业务结果。
+8. 后端模块名 = 产品模块 slug 的 snake_case；API 前缀 `/api/<产品模块 slug>`；前端 `services/<产品模块 slug>.js` 一一对应。
 
 ## 5. 请求处理流程
 
 以“教师批改”为例：
 
 ```text
-HTTP POST /api/teacher/submission/grade (Bearer teacher token)
+HTTP POST /api/weekly-practice/teacher/submission/grade (Bearer teacher token)
   → Flask before_request 生成 g.request_id
-  → assessment.router.grade_submission
+  → weekly_practice.router.grade_submission
       验证角色 teacher（core.auth）
       validated_json(GradeSubmitRequest) 做入参校验
-  → AssessmentService.grade_student_answer
+  → WeeklyPracticeService.grade_student_answer
       db.transaction() 开启连接与事务边界
       repo.get_submission_with_question(conn)
       repo.lock_submission_score(conn)  SELECT ... FOR UPDATE
@@ -166,14 +173,14 @@ HTTP POST /api/teacher/submission/grade (Bearer teacher token)
 
 | 表 | 所属模块 | 说明 |
 |---|---|---|
-| `users` | identity | 账号、PBKDF2 密码、昵称头像、ENUM(teacher/student/admin)、学籍资料；无 openid、无 total_score |
-| `questions` | assessment | 题干 JSON 图片、满分 DECIMAL(10,2)、deadline、status；FK teacher_id→users.id |
-| `submissions` | assessment | 作答图片 JSON、分数、评语、状态、时间；唯一键(question_id,student_id)；FK→questions/users |
-| `student_scores` | assessment | 分数投影：user_id PK、total_score DECIMAL(10,2)、updated_at；FK→users ON DELETE CASCADE |
-| `learning_resources` | learning | 资源内容与状态/排序 |
-| `knowledge_nodes` | learning | 自引用 parent_id 外键、课程、难度、状态 |
-| `forum_posts` | community | 作者可空（官方示例帖为 NULL）、频道、内容、状态、reply_count；FK author_id→users ON DELETE SET NULL |
-| `learning_events` | insight | 行为事件：user_id、event_type、target_type、target_id、metadata JSON、created_at；FK→users ON DELETE CASCADE |
+| `users` | identity_access | 账号、PBKDF2 密码、昵称头像、ENUM(teacher/student/admin)、学籍资料；无 openid、无 total_score |
+| `questions` | weekly_practice | 题干 JSON 图片、满分 DECIMAL(10,2)、deadline、status；FK teacher_id→users.id |
+| `submissions` | weekly_practice | 作答图片 JSON、分数、评语、状态、时间；唯一键(question_id,student_id)；FK→questions/users |
+| `student_scores` | weekly_practice | 分数投影：user_id PK、total_score DECIMAL(10,2)、updated_at；FK→users ON DELETE CASCADE |
+| `learning_resources` | learning_content | 资源内容与状态/排序 |
+| `knowledge_nodes` | learning_content | 自引用 parent_id 外键、课程、难度、状态 |
+| `forum_posts` | knowledge_commons | 作者可空（官方示例帖为 NULL）、频道、内容、状态、reply_count；FK author_id→users ON DELETE SET NULL |
+| `learning_events` | learning_archive | 行为事件：user_id、event_type、target_type、target_id、metadata JSON、created_at；FK→users ON DELETE CASCADE |
 
 ### 6.2 迁移与约束
 
@@ -194,8 +201,9 @@ frontend/miniprogram/
 │   ├── session.js       # 登录态唯一读写出口：getUser/getToken/activate/updateUser/clear
 │   └── page-guard.js    # requireRole、homeForRole、landingAfterLogin
 ├── services/
-│   ├── auth.js  profile.js  admin.js
-│   ├── assessment.js  community.js  learning.js  insight.js  upload.js
+│   ├── identity-access.js  weekly-practice.js  knowledge-commons.js
+│   ├── learning-content.js  learning-archive.js  media-upload.js
+│   ├── supermath-ai.js  interactive-study.js（目标接口封装，暂未接入页面）
 ├── presenters/feed.js   # 帖子/资源卡片、瀑布流分列、搜索匹配、打开详情
 ├── utils/date.js        # RFC1123/ISO 日期解析与格式化
 ├── components/app-nav/  # 角色导航（依赖 core/session、constants）
@@ -230,8 +238,9 @@ frontend/miniprogram/
 |---|---|
 | 新增业务领域 | 在 `app/modules/<new>` 新建模块（router/schemas/service/repository/public/README），在 Container 注册；补充架构测试与文档 |
 | 既有模块新增用例 | 在所属模块增加请求/响应 DTO、service 用例、repository SQL、路由与测试，不改其他模块内部 |
-| 论坛回复/内容审核 | 在 community 模块新增表与用例，新增适配器封装内容安全服务 |
-| 资源附件/视频 | learning 扩展模型，media 增加存储方法或适配器 |
+| 论坛回复/知识卡/内容审核 | 在 `knowledge_commons` 模块新增表与用例，新增适配器封装内容安全服务 |
+| 资源附件/视频 | `learning_content` 扩展模型，`media_upload` 增加存储方法或适配器 |
+| SuperMath AI / 交互研习实现 | 按 `product/modules/supermath-ai.md`、`interactive-study.md` 将 `supermath_ai`/`interactive_study` 骨架中的 501 占位替换为真实 Service/Repository；按需新增 `public.py` Protocol 与数据表 |
 | 外部第三方（短信/对象存储/通知等） | 在 core 或所属模块通过显式适配器注入 Container；不提前预留未使用接口 |
 | 数据模型变更 | 新增 Alembic revision，更新模块 repository/模型与集成测试 |
 | 前端新页面 | 页面仅调用对应 `services/*`，路由/角色/频道常量集中在 `core/constants` |

@@ -50,7 +50,8 @@ DeltaScope（观微元）以 **SuperMath AI** 为智能中枢，连接 **周题�
 │   │   ├── __init__.py（create_app）· container.py（组合根）
 │   │   ├── core/README.md                       # 配置、Database/UoW、错误、鉴权、令牌、密码
 │   │   └── modules/README.md                    # 业务模块索引与扩展规则
-│   │       └── identity/ assessment/ community/ learning/ insight/ media/   # 各含 README 与四层代码
+│   │       ├── supermath_ai/ · interactive_study/   # 目标模块接口骨架（路由返回 501，业务未实现）
+│   │       └── identity_access/ weekly_practice/ knowledge_commons/ learning_content/ learning_archive/ media_upload/   # 已实现模块，各含 README 与分层代码
 │   ├── migrations/README.md                     # Alembic 迁移唯一来源、versions/
 │   └── tests/README.md                          # 单元/契约/架构/MySQL 集成测试
 │
@@ -67,14 +68,16 @@ DeltaScope（观微元）以 **SuperMath AI** 为智能中枢，连接 **周题�
 
 ### 产品名称与代码模块对照
 
-| 产品（v2.0） | 当前代码位置 | 状态 |
+| 产品模块（v2.0） | 代码模块 / service（已按产品模块对齐） | 当前状态 |
 |---|---|---|
-| SuperMath AI 智能中枢 | 规划中的 AI/Agent 编排模块 | 【目标规则】 |
-| 周题精练 | 后端 `assessment`；前端 `pages/student/{hall,submit}`、`pages/teacher/{list,detail,publish}` | MVP：图片作答+教师批改 |
-| 智库共研 | 后端 `community`；前端 `pages/student/{forum,compose,note}` | MVP：四频道发帖/列表/详情 |
-| 交互研习 | 规划中的新模块与页面 | 【目标规则】 |
-| 个人学习档案 / 错题库 / 学情洞察 | 后端 `insight`；前端 `pages/student/{learning,ranking}` | 仅事件计数/看板/排行；档案与错题库为目标 |
-| 身份与权限、学习内容、图片上传 | 后端 `identity`、`learning`、`media`；对应前端页面/services | 已实现 |
+| SuperMath AI 智能中枢 | `backend/app/modules/supermath_ai/` ↔ `services/supermath-ai.js` | 接口骨架（501），业务未实现 |
+| 周题精练 | `backend/app/modules/weekly_practice/` ↔ `services/weekly-practice.js`；`pages/student/{hall,submit}`、`pages/teacher/{list,detail,publish}` | MVP：图片作答+教师批改 |
+| 智库共研 | `backend/app/modules/knowledge_commons/` ↔ `services/knowledge-commons.js`；`pages/student/{forum,compose,note}` | MVP：四频道发帖/列表/详情 |
+| 交互研习 | `backend/app/modules/interactive_study/` ↔ `services/interactive-study.js` | 接口骨架（501），业务未实现 |
+| 个人学习档案 / 错题库 / 学情洞察 | `backend/app/modules/learning_archive/` ↔ `services/learning-archive.js`；`pages/student/{learning,ranking}`、`pages/user/info` | MVP：事件计数/看板/排行；档案与错题库为目标 |
+| 身份、课程与权限 | `backend/app/modules/identity_access/` ↔ `services/identity-access.js`；`pages/auth/*`、`pages/user/*`、`pages/admin/permission` | MVP：注册/登录/角色/资料；课程/教学班为目标 |
+| 学习内容与知识图谱 | `backend/app/modules/learning_content/` ↔ `services/learning-content.js`；`pages/student/{resources,graph,note}` | MVP：资源目录/知识节点展示 |
+| 图片上传与访问 | `backend/app/modules/media_upload/` ↔ `services/media-upload.js`；提交/发布页上传组件 | MVP：上传/读取；内容校验/访问控制为目标 |
 
 ## 3. 快速开始
 
@@ -120,7 +123,7 @@ npm run check:docs                                # Markdown 链接与表格检�
 ## 5. 规范
 
 1. **工作区边界**：`product/` 放产品规则与模块详细设计；`docs/` 放工程文档与 ADR；`backend/`、`frontend/` 放代码与模块 README；`product/reference/` 只读归档原始材料；`database/` 只做迁移入口说明，schema 唯一来源是 `backend/migrations/versions/`。
-2. **单一事实源**：产品总规则只在 `product/product-design.md`；接口字段只在 `docs/api-contract.md`；模块细节只在各模块 README / 规划中的 `product/modules/*.md`；跨文档用相对链接，不复制大段内容。
+2. **单一事实源**：产品总规则只在 `product/product-design.md`；接口字段与模块前缀只在 `docs/api-contract.md`；模块细节只在 `product/modules/*.md` 与代码模块 README；后端模块目录=产品模块 snake_case，API 前缀 `/api/<产品模块 kebab-case>`，前端 service 文件=产品模块 kebab-case；跨文档用相对链接，不复制大段内容。
 3. **状态标签**：产品文档统一使用【已实现】【目标规则】【待确认 Qxx】；未确认项不作为验收依据，目标能力不得写成“已上线”。
 4. **命名**：Python/后端文件用 snake_case；前端目录小写；文档用英文小写短横线；ADR 为 `docs/adr/ADR-XXXX-短横线标题.md`；原始材料归档用简短英文文件名（原中文长文件名已整理）。
 5. **变更同步**：新增/修改接口或页面同步更新接口契约、对应模块 README 与前端页面/服务地图；改动目录/文档同步更新受影响链接并运行 `npm run check:docs`。

@@ -1,4 +1,4 @@
-const insightService = require("../../../services/insight");
+const learningArchiveService = require("../../../services/learning-archive");
 const session = require("../../../core/session");
 
 Page({
@@ -12,7 +12,7 @@ Page({
     this.loadData();
   },
   async loadData() {
-    const res = await insightService.fetchRanking(50);
+    const res = await learningArchiveService.fetchRanking(50);
     this.setData({ list: res.data || [] });
   },
   viewFeedback(e) {

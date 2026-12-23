@@ -7,7 +7,7 @@
 ```bash
 cd backend
 python -m pytest                                   # 无数据库依赖的单元/契约/架构测试（集成自动跳过）
-python -m pytest tests/test_assessment_service.py -v
+python -m pytest tests/test_weekly_practice_service.py -v
 RUN_DB_TESTS=1 python -m pytest                    # 需要真实 MySQL 8 与 DB_* 环境变量；执行迁移+集成
 RUN_DB_TESTS=1 python -m pytest tests/test_integration_mysql.py -v
 python -m pytest --cov=app --cov-report=term-missing
@@ -21,10 +21,10 @@ python -m pytest --cov=app --cov-report=term-missing
 |---|---|---|
 | `conftest.py` | fixtures | `settings`（临时 uploads 目录、测试密钥）、`container`、`app`、`client`、`token_service`、`auth_headers`；不依赖数据库 |
 | `test_core_security.py` | 单元 | PBKDF2 哈希/旧 SHA-256 兼容、令牌往返/篡改/错密钥/过期、生产配置校验与不随机补 `TOKEN_SECRET` |
-| `test_identity_service.py` | Service 单测 | 注册/登录/角色切换/管理员操作/资料规则；用 FakeDb/monkeypatch 仓储 |
-| `test_assessment_service.py` | Service 单测 | 出题校验、提交规则、批改/重批差值、满分/缺记录拒绝、Service 不内联 SQL 断言 |
-| `test_insight_service.py` | Service 单测 | 排行榜组合排序/缺省、看板 stats/固定维度、`record_activity` 复用调用方 conn |
-| `test_media_service.py` | Service/HTTP 单测 | 保存上传、拒绝空/超限/非法扩展名、路径安全、HTTP 上传与读取 |
+| `test_identity_access_service.py` | Service 单测 | 注册/登录/角色切换/管理员操作/资料规则；用 FakeDb/monkeypatch 仓储 |
+| `test_weekly_practice_service.py` | Service 单测 | 出题校验、提交规则、批改/重批差值、满分/缺记录拒绝、Service 不内联 SQL 断言 |
+| `test_learning_archive_service.py` | Service 单测 | 排行榜组合排序/缺省、看板 stats/固定维度、`record_activity` 复用调用方 conn |
+| `test_media_upload_service.py` | Service/HTTP 单测 | 保存上传、拒绝空/超限/非法扩展名、路径安全、HTTP 上传与读取 |
 | `test_http_contract.py` | HTTP 契约 | Flask test client + 真实 router/容器、替换 service 边界：认证/角色、Pydantic 入参校验、统一响应/错误包、DTO 序列化 |
 | `test_architecture.py` | 静态架构守护 | AST 导入检查：遗留目录已移除、core 不导入 modules、跨模块仅 public、service 不导入其他模块内部 |
 | `test_integration_mysql.py` | MySQL 集成（`RUN_DB_TESTS=1`） | 从空库迁移两次验证幂等、bootstrap-admin、注册/重复 409/登录/教师认证、出题/当前题/提交/重复/结果/待批改/详情/批改/重批/排行、资料、发帖/列表/详情/看板、资源/图谱、管理员搜索/授予/撤销、上传/读取 |

@@ -1,4 +1,4 @@
-const assessmentService = require("../../../services/assessment");
+const weeklyPracticeService = require("../../../services/weekly-practice");
 const { ROLES, ROUTES } = require("../../../core/constants");
 const { requireRole } = require("../../../core/page-guard");
 
@@ -16,7 +16,7 @@ Page({
   async loadData() {
     this.setData({ loading: true, loadError: "" });
     try {
-      const res = await assessmentService.fetchPendingSubmissions();
+      const res = await weeklyPracticeService.fetchPendingSubmissions();
       this.setData({ list: res.data || [] });
     } catch (error) {
       this.setData({ loadError: error.message || "答卷加载失败，请重试" });

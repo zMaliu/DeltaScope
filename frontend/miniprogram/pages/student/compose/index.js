@@ -1,4 +1,4 @@
-const communityService = require("../../../services/community");
+const knowledgeCommonsService = require("../../../services/knowledge-commons");
 const session = require("../../../core/session");
 const { CHANNELS, ROUTES } = require("../../../core/constants");
 
@@ -66,7 +66,7 @@ Page({
     }
     this.setData({ publishing: true });
     try {
-      await communityService.publishForumPost({
+      await knowledgeCommonsService.publishForumPost({
         title: title.trim(),
         content: content.trim(),
         course: course.trim(),

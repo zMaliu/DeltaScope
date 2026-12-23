@@ -38,9 +38,9 @@ def integration(tmp_path_factory):
     migrate(settings)
     migrate(settings)
     container = Container(settings)
-    admin_id = container.identity.bootstrap_admin()
+    admin_id = container.identity_access.bootstrap_admin()
     assert admin_id > 0
-    assert container.identity.bootstrap_admin() == admin_id
+    assert container.identity_access.bootstrap_admin() == admin_id
     app = create_app(settings, container)
     app.config.update(TESTING=True)
     return app, settings
@@ -61,32 +61,41 @@ def test_full_business_flow(integration):
     app, settings = integration
     client = app.test_client()
 
-    admin = _data(client.post("/api/common/auth/login", json={"account": "admin", "password": "admin12345"}))
+    admin = _data(
+        client.post("/api/identity-access/auth/login", json={"account": "admin", "password": "admin12345"})
+    )
     assert admin["role"] == "admin"
     admin_headers = _auth(admin["token"])
 
     first_phone = _phone()
     student = _data(
         client.post(
-            "/api/common/auth/register",
+            "/api/identity-access/auth/register",
             json={"phone": first_phone, "password": "strong-pass-1", "role": "student"},
         )
     )
     assert student["role"] == "student"
     duplicate = client.post(
-        "/api/common/auth/register",
+        "/api/identity-access/auth/register",
         json={"phone": first_phone, "password": "strong-pass-1", "role": "student"},
     )
     assert duplicate.status_code == 409 and duplicate.json["code"] == 409
     login = _data(
-        client.post("/api/common/auth/login", json={"account": first_phone, "password": "strong-pass-1"})
+        client.post(
+            "/api/identity-access/auth/login", json={"account": first_phone, "password": "strong-pass-1"}
+        )
     )
     assert login["role"] == "student" and login["token"]
 
-    assert client.get("/api/student/question/current", headers=_auth(student["token"])).status_code == 200
+    assert (
+        client.get(
+            "/api/weekly-practice/student/question/current", headers=_auth(student["token"])
+        ).status_code
+        == 200
+    )
     certified = _data(
         client.post(
-            "/api/common/auth/select-role",
+            "/api/identity-access/auth/select-role",
             json={"target_role": "teacher", "teacher_auth_code": "gdutmath"},
             headers=_auth(student["token"]),
         )
@@ -98,7 +107,7 @@ def test_full_business_flow(integration):
     deadline = (now + timedelta(minutes=2)).strftime("%Y-%m-%d %H:%M:%S")
     published = _data(
         client.post(
-            "/api/teacher/question/publish",
+            "/api/weekly-practice/teacher/question/publish",
             json={
                 "title": "极限证明",
                 "content": "请证明极限存在",
@@ -114,43 +123,48 @@ def test_full_business_flow(integration):
     second_phone = _phone()
     second = _data(
         client.post(
-            "/api/common/auth/register",
+            "/api/identity-access/auth/register",
             json={"phone": second_phone, "password": "strong-pass-2"},
         )
     )
     student_headers = _auth(second["token"])
-    current = _data(client.get("/api/student/question/current", headers=student_headers))
+    current = _data(client.get("/api/weekly-practice/student/question/current", headers=student_headers))
     assert current["id"] == question_id and current["image_urls"] == ["/uploads/question.jpg"]
 
     submitted = _data(
         client.post(
-            "/api/student/answer/submit",
+            "/api/weekly-practice/student/answer/submit",
             json={"question_id": question_id, "image_urls": ["/uploads/answer.jpg"]},
             headers=student_headers,
         )
     )
     submission_id = submitted["submission_id"]
     duplicate_submit = client.post(
-        "/api/student/answer/submit",
+        "/api/weekly-practice/student/answer/submit",
         json={"question_id": question_id, "image_urls": ["/uploads/answer.jpg"]},
         headers=student_headers,
     )
     assert duplicate_submit.status_code == 400
     result = _data(
-        client.get(f"/api/student/answer/result?question_id={question_id}", headers=student_headers)
+        client.get(
+            f"/api/weekly-practice/student/answer/result?question_id={question_id}", headers=student_headers
+        )
     )
     assert result["status"] == "submitted" and result["answer_image_urls"] == ["/uploads/answer.jpg"]
 
-    pending = _data(client.get("/api/teacher/submissions/pending", headers=teacher_headers))
+    pending = _data(client.get("/api/weekly-practice/teacher/submissions/pending", headers=teacher_headers))
     assert [item["id"] for item in pending] == [submission_id]
     detail = _data(
-        client.get(f"/api/teacher/submission/detail?submission_id={submission_id}", headers=teacher_headers)
+        client.get(
+            f"/api/weekly-practice/teacher/submission/detail?submission_id={submission_id}",
+            headers=teacher_headers,
+        )
     )
     assert detail["student_id"] == second["user_id"]
 
     first_grade = _data(
         client.post(
-            "/api/teacher/submission/grade",
+            "/api/weekly-practice/teacher/submission/grade",
             json={"submission_id": submission_id, "score": 8, "teacher_comment": "思路清晰"},
             headers=teacher_headers,
         )
@@ -158,28 +172,32 @@ def test_full_business_flow(integration):
     assert first_grade == {"submission_id": submission_id, "score": "8"}
     regrade = _data(
         client.post(
-            "/api/teacher/submission/grade",
+            "/api/weekly-practice/teacher/submission/grade",
             json={"submission_id": submission_id, "score": 6.5, "teacher_comment": "补充步骤"},
             headers=teacher_headers,
         )
     )
     assert regrade["score"] == "6.5"
     graded = _data(
-        client.get(f"/api/student/answer/result?question_id={question_id}", headers=student_headers)
+        client.get(
+            f"/api/weekly-practice/student/answer/result?question_id={question_id}", headers=student_headers
+        )
     )
     assert (
         graded["status"] == "graded" and graded["score"] == "6.50" and graded["teacher_comment"] == "补充步骤"
     )
-    assert _data(client.get("/api/teacher/submissions/pending", headers=teacher_headers)) == []
+    assert (
+        _data(client.get("/api/weekly-practice/teacher/submissions/pending", headers=teacher_headers)) == []
+    )
 
-    ranking = _data(client.get("/api/common/ranking?limit=100"))
+    ranking = _data(client.get("/api/learning-archive/ranking?limit=100"))
     row = next(item for item in ranking if item["user_id"] == second["user_id"])
     assert row["total_score"] == "6.50"
     assert row["nickname"] == "未设置昵称"
 
     profile = _data(
         client.post(
-            "/api/common/profile/update",
+            "/api/identity-access/profile/update",
             json={
                 "real_name": "李同学",
                 "college": "数学与统计学院",
@@ -194,11 +212,13 @@ def test_full_business_flow(integration):
         )
     )
     assert profile["real_name"] == "李同学" and profile["nickname"] == "小李"
-    assert _data(client.get("/api/common/profile/me", headers=student_headers))["phone"] == second_phone
+    assert (
+        _data(client.get("/api/identity-access/profile/me", headers=student_headers))["phone"] == second_phone
+    )
 
     post = _data(
         client.post(
-            "/api/student/forum/post",
+            "/api/knowledge-commons/forum/post",
             json={
                 "title": "极限证明求助",
                 "content": "这里的有限覆盖如何应用？",
@@ -208,45 +228,55 @@ def test_full_business_flow(integration):
             headers=student_headers,
         )
     )
-    forum = _data(client.get("/api/student/forum?channel=qa", headers=student_headers))
+    forum = _data(client.get("/api/knowledge-commons/forum?channel=qa", headers=student_headers))
     assert any(
         item["id"] == post["post_id"] and item["author_id"] == second["user_id"] for item in forum["posts"]
     )
-    post_detail = _data(client.get(f"/api/student/forum/post/{post['post_id']}", headers=student_headers))
+    post_detail = _data(
+        client.get(f"/api/knowledge-commons/forum/post/{post['post_id']}", headers=student_headers)
+    )
     assert post_detail["title"] == "极限证明求助"
 
-    dashboard = _data(client.get("/api/student/learning-dashboard", headers=student_headers))
+    dashboard = _data(client.get("/api/learning-archive/dashboard", headers=student_headers))
     assert dashboard["stats"] == {"submitted": 1, "graded": 1, "forum_posts": 1, "resource_views": 0}
     assert dashboard["dimensions"][0]["value"] == "1 次提交"
 
-    resources = _data(client.get("/api/student/resources", headers=student_headers))
+    resources = _data(client.get("/api/learning-content/resources", headers=student_headers))
     assert len(resources["resources"]) >= 3 and resources["filters"][0]["label"] == "全部"
     resource_detail = _data(
-        client.get(f"/api/student/resources/{resources['resources'][0]['id']}", headers=student_headers)
+        client.get(
+            f"/api/learning-content/resources/{resources['resources'][0]['id']}", headers=student_headers
+        )
     )
     assert resource_detail["summary"]
-    graph = _data(client.get("/api/student/knowledge-graph?course=数学分析", headers=student_headers))
+    graph = _data(
+        client.get("/api/learning-content/knowledge-graph?course=数学分析", headers=student_headers)
+    )
     assert len(graph["nodes"]) >= 4 and graph["rules"]
 
     search = _data(
-        client.get(f"/api/common/admin/users/search?keyword={second_phone}", headers=admin_headers)
+        client.get(f"/api/identity-access/admin/users/search?keyword={second_phone}", headers=admin_headers)
     )
     assert [item["account"] for item in search] == [second_phone]
     granted = _data(
         client.post(
-            "/api/common/admin/role/teacher/grant", json={"account": second_phone}, headers=admin_headers
+            "/api/identity-access/admin/role/teacher/grant",
+            json={"account": second_phone},
+            headers=admin_headers,
         )
     )
     assert granted == {"account": second_phone, "role": "teacher"}
     revoked = _data(
         client.post(
-            "/api/common/admin/role/teacher/revoke", json={"account": second_phone}, headers=admin_headers
+            "/api/identity-access/admin/role/teacher/revoke",
+            json={"account": second_phone},
+            headers=admin_headers,
         )
     )
     assert revoked == {"account": second_phone, "role": "student"}
 
     upload = client.post(
-        "/api/common/upload",
+        "/api/media-upload/upload",
         data={"file": (io.BytesIO(b"image-content"), "answer.png")},
         content_type="multipart/form-data",
         headers=student_headers,

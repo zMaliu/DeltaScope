@@ -2,7 +2,7 @@
 
 > 文档状态：工作稿（MVP 部分已实现，目标规则待排期）
 > 对应总纲：[产品设计与业务规则](../product-design.md) 第 3、5.1 节
-> 代码现状：`backend/app/modules/assessment/`、前端 `pages/student/{hall,submit}`、`pages/teacher/{list,detail,publish}` 已实现图片作答 + 教师批改 MVP
+> 代码现状：`backend/app/modules/weekly_practice/`、前端 `pages/student/{hall,submit}`、`pages/teacher/{list,detail,publish}` 已实现图片作答 + 教师批改 MVP
 > 关联待确认：Q03、Q04、Q05、Q06、Q07、Q08、Q15、Q19
 
 ## 1. 模块定位
@@ -129,7 +129,7 @@
 ### 4.7 数据、统计与消息通知
 
 - 写表：`questions`、`submissions`、`student_scores`；学习行为最终通过个人错题库/学习档案/事件回流（见解与档案模块）。
-- 现有 `insight` 看板读取提交数/已批改数；排行榜按题目截止周（数据库 `YEARWEEK`）汇总已批改分数并读取总分投影（评审要点：公开评语与周口径为已知差距，产品目标见总纲 7 节）。
+- 现有 `learning_archive` 看板读取提交数/已批改数；排行榜按题目截止周（数据库 `YEARWEEK`）汇总已批改分数并读取总分投影（评审要点：公开评语与周口径为已知差距，产品目标见总纲 7 节）。
 - 目标通知：截止提醒、批改完成、复盘发布、错题待确认提醒（渠道/是否做微信订阅消息待 Q18/Q19，当前无）。
 
 ### 4.8 异常与空状态

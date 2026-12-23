@@ -1,4 +1,4 @@
-const insightService = require("../../../services/insight");
+const learningArchiveService = require("../../../services/learning-archive");
 const { ROUTES } = require("../../../core/constants");
 
 Page({
@@ -21,7 +21,7 @@ Page({
   async loadDashboard() {
     this.setData({ loading: true, loadError: "" });
     try {
-      const res = await insightService.fetchLearningDashboard();
+      const res = await learningArchiveService.fetchLearningDashboard();
       const data = res.data || {};
       const stats = data.stats || {};
       this.setData({

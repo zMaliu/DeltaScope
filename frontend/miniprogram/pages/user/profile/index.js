@@ -1,4 +1,4 @@
-const profileService = require("../../../services/profile");
+const identityService = require("../../../services/identity-access");
 const session = require("../../../core/session");
 const { ROLES, ROUTES } = require("../../../core/constants");
 const { requireRole, homeForRole } = require("../../../core/page-guard");
@@ -22,7 +22,7 @@ Page({
     if (!user) return;
     this.setData({ role: user.role, isEdit: options.edit === "1" });
     try {
-      const res = await profileService.getProfile();
+      const res = await identityService.getProfile();
       const isEdit = options.edit === "1";
       if (!isEdit) {
         const hasRequired = res.data.real_name && res.data.college && (user.role === "teacher" || res.data.major);
@@ -81,7 +81,7 @@ Page({
     }
     this.setData({ saving: true });
     try {
-      const res = await profileService.updateProfile({
+      const res = await identityService.updateProfile({
         nickname: this.data.nickname,
         avatar_url: this.data.avatarUrl,
         school: this.data.school,

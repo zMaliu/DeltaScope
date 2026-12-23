@@ -5,46 +5,60 @@ from flask import Blueprint
 from app.core.config import Settings
 from app.core.database import Database
 from app.core.security.tokens import TokenService
-from app.modules.assessment.router import create_blueprints as create_assessment_blueprints
-from app.modules.assessment.service import AssessmentService
-from app.modules.community.router import create_blueprint as create_community_blueprint
-from app.modules.community.service import CommunityService
-from app.modules.identity.router import create_blueprint as create_identity_blueprint
-from app.modules.identity.service import IdentityService
-from app.modules.insight.router import create_blueprints as create_insight_blueprints
-from app.modules.insight.service import InsightService
-from app.modules.learning.router import create_blueprint as create_learning_blueprint
-from app.modules.learning.service import LearningService
-from app.modules.media.router import create_blueprints as create_media_blueprints
-from app.modules.media.service import MediaService
+from app.modules.identity_access.router import create_blueprint as create_identity_access_blueprint
+from app.modules.identity_access.service import IdentityAccessService
+from app.modules.interactive_study.router import create_blueprint as create_interactive_study_blueprint
+from app.modules.interactive_study.service import InteractiveStudyService
+from app.modules.knowledge_commons.router import create_blueprint as create_knowledge_commons_blueprint
+from app.modules.knowledge_commons.service import KnowledgeCommonsService
+from app.modules.learning_archive.router import create_blueprints as create_learning_archive_blueprints
+from app.modules.learning_archive.service import LearningArchiveService
+from app.modules.learning_content.router import create_blueprint as create_learning_content_blueprint
+from app.modules.learning_content.service import LearningContentService
+from app.modules.media_upload.router import create_blueprints as create_media_upload_blueprints
+from app.modules.media_upload.service import MediaUploadService
+from app.modules.supermath_ai.router import create_blueprint as create_supermath_ai_blueprint
+from app.modules.supermath_ai.service import SuperMathAiService
+from app.modules.weekly_practice.router import create_blueprints as create_weekly_practice_blueprints
+from app.modules.weekly_practice.service import WeeklyPracticeService
 
 
 class Container:
-    """Composition root wiring concrete adapters and module services."""
+    """Composition root wiring concrete adapters and module services by product module."""
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
         self.db = Database(settings.db_config)
         self.token_service = TokenService.from_settings(settings)
-        self.identity = IdentityService(self.db, self.token_service, settings)
-        self.assessment = AssessmentService(self.db)
-        self.insight = InsightService(self.db, self.assessment, self.identity)
-        self.community = CommunityService(self.db, self.insight)
-        self.learning = LearningService(self.db)
-        self.media = MediaService(settings)
+
+        # 已实现 MVP 业务模块
+        self.identity_access = IdentityAccessService(self.db, self.token_service, settings)
+        self.weekly_practice = WeeklyPracticeService(self.db)
+        self.learning_archive = LearningArchiveService(self.db, self.weekly_practice, self.identity_access)
+        self.knowledge_commons = KnowledgeCommonsService(self.db, self.learning_archive)
+        self.learning_content = LearningContentService(self.db)
+        self.media_upload = MediaUploadService(settings)
+
+        # 目标模块接口骨架（业务逻辑尚未实现，路由调用返回 501）
+        self.supermath_ai = SuperMathAiService()
+        self.interactive_study = InteractiveStudyService()
 
     def blueprints(self) -> List[Blueprint]:
-        assessment_student, assessment_teacher = create_assessment_blueprints(self.assessment)
-        insight_common, insight_student = create_insight_blueprints(self.insight)
-        media_api, media_files = create_media_blueprints(self.media)
+        weekly_practice_student, weekly_practice_teacher = create_weekly_practice_blueprints(
+            self.weekly_practice
+        )
+        archive_ranking, archive_student = create_learning_archive_blueprints(self.learning_archive)
+        media_upload_api, media_upload_files = create_media_upload_blueprints(self.media_upload)
         return [
-            create_identity_blueprint(self.identity),
-            assessment_student,
-            assessment_teacher,
-            create_community_blueprint(self.community),
-            create_learning_blueprint(self.learning),
-            insight_common,
-            insight_student,
-            media_api,
-            media_files,
+            create_identity_access_blueprint(self.identity_access),
+            weekly_practice_student,
+            weekly_practice_teacher,
+            create_knowledge_commons_blueprint(self.knowledge_commons),
+            create_learning_content_blueprint(self.learning_content),
+            archive_ranking,
+            archive_student,
+            media_upload_api,
+            media_upload_files,
+            create_supermath_ai_blueprint(self.supermath_ai),
+            create_interactive_study_blueprint(self.interactive_study),
         ]

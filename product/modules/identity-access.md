@@ -2,7 +2,7 @@
 
 > 文档状态：工作稿（MVP 账号/角色/资料已实现；课程/教学班/成员与角色即时生效为目标规则）
 > 对应总纲：[产品设计与业务规则](../product-design.md) 第 3、5.5.1 节
-> 代码现状：`backend/app/modules/identity/`、前端 `pages/auth/{login,register}`、`pages/user/{profile,info}`、`pages/admin/permission` 已实现
+> 代码现状：`backend/app/modules/identity_access/`、前端 `pages/auth/{login,register}`、`pages/user/{profile,info}`、`pages/admin/permission` 已实现
 > 关联待确认：Q03、Q15、Q18
 
 ## 1. 模块定位
@@ -79,16 +79,16 @@
 
 ### 4.3 角色切换、教师认证与管理员操作
 
-- **学生→教师**：`POST /api/common/auth/select-role`，Bearer 任意已登录角色；`target_role=teacher` 时必须提供 `teacher_auth_code`，与 `TEACHER_AUTH_CODE` 常量时间比较；在事务内更新 `users.role` 并按新角色重签 token。
+- **学生→教师**：`POST /api/identity-access/auth/select-role`，Bearer 任意已登录角色；`target_role=teacher` 时必须提供 `teacher_auth_code`，与 `TEACHER_AUTH_CODE` 常量时间比较；在事务内更新 `users.role` 并按新角色重签 token。
 - **教师→学生**：`target_role=student` 可自降级，无需认证码；管理员调用一律拒绝“管理员身份不支持切换”。
-- **管理员用户搜索**：`GET /api/common/admin/users/search?keyword=`（admin），按账号 LIKE 模糊匹配，按 id 倒序最多 20 条，返回 `id、account、nickname、avatar_url、role`。
-- **授予/撤销教师**：`POST /api/common/admin/role/teacher/grant|revoke`（admin），请求 `{account}`；目标不存在返回 400“未找到该账号”；目标为 admin 拒绝“管理员身份不支持修改”；授予写 `teacher`、撤销写 `student`。
+- **管理员用户搜索**：`GET /api/identity-access/admin/users/search?keyword=`（admin），按账号 LIKE 模糊匹配，按 id 倒序最多 20 条，返回 `id、account、nickname、avatar_url、role`。
+- **授予/撤销教师**：`POST /api/identity-access/admin/role/teacher/grant|revoke`（admin），请求 `{account}`；目标不存在返回 400“未找到该账号”；目标为 admin 拒绝“管理员身份不支持修改”；授予写 `teacher`、撤销写 `student`。
 - **当前边界**：角色变更不会吊销旧令牌（旧权限最长 7 天仍有效）；未拆分 `teacher` 与助教角色；同一账号同一时刻只有一个主角色（Q03）；无角色变更审计（目标）。
 
 ### 4.4 个人资料规则
 
-- 读取：`GET /api/common/profile/me`（Bearer），返回 `user_id、phone、nickname、avatar_url、role、school、college、major、grade、class_name、real_name`。
-- 更新：`POST /api/common/profile/update`（Bearer 非管理员），整体更新语义；`real_name`、`college` 必填；学生 `major` 必填、`nickname` 为空时默认使用 `real_name`；教师 `nickname` 强制等于 `real_name`；管理员返回 Error“管理员资料不支持修改”；长度上限见接口契约 `ProfileUpdateRequest`。
+- 读取：`GET /api/identity-access/profile/me`（Bearer），返回 `user_id、phone、nickname、avatar_url、role、school、college、major、grade、class_name、real_name`。
+- 更新：`POST /api/identity-access/profile/update`（Bearer 非管理员），整体更新语义；`real_name`、`college` 必填；学生 `major` 必填、`nickname` 为空时默认使用 `real_name`；教师 `nickname` 强制等于 `real_name`；管理员返回 Error“管理员资料不支持修改”；长度上限见接口契约 `ProfileUpdateRequest`。
 - 前端：`pages/user/profile` 作为首次登录资料完善/编辑页；保存成功后更新会话缓存；学生/教师资料完整自动进角色首页，不完整停留资料页；管理员资料只读。
 
 ### 4.5 前端会话、请求与页面守卫

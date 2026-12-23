@@ -7,12 +7,13 @@
 ### 产品与文档
 
 - 产品设计与业务规则升级到 v2.0：SuperMath AI 为全局中枢，连接周题精练、智库共研、交互研习，补充验证状态模型、个人学习档案/错题库闭环、目标与 MVP 差距及 20 项待确认问题。
+- 前后端按产品模块重新对齐：后端 `app/modules/` 改名为 `identity_access / weekly_practice / knowledge_commons / learning_content / learning_archive / media_upload`，新增 `supermath_ai / interactive_study` 接口骨架（认证+参数校验后返回 501）；Service/Protocol/Blueprint 名称与模块一致；API 路径统一为 `/api/<产品模块 slug>/...`（如 `/api/identity-access`、`/api/weekly-practice/student`、`/api/learning-archive`、`/api/media-upload`）；前端 `services/` 改为 8 个同名 kebab-case 文件（含 `supermath-ai.js`、`interactive-study.js` 目标封装），所有页面 import 与调用同步；`docs/api-contract.md` v2.0、架构/测试/模块 README 与 PR 模板同步；新增骨架接口 HTTP 契约测试。
 - 新增 `product/modules/` 8 份模块详细设计工作稿（SuperMath AI、周题精练、智库共研、交互研习、学习档案与学情洞察、身份课程与权限、学习内容与知识图谱、图片上传与访问），统一按“模块定位—场景—页面大概结构—功能详解（流程框架+详解）—验收标准”撰写，并同步模块索引、产品/根/工程文档中心、前后端与各后端模块 README 链接。
 - 目录规范化：`docs/product-design.md` 迁至 `product/product-design.md`；新增 `product/` 产品设计工作区（README、`modules/` 索引与模板、`reference/` 原始材料）；原 `teamdocx/` 并入 `product/reference/`；`docs/decisions/` 更名为 `docs/adr/`。
 - 新增/重构工作区 README：根 README 按角色与目录导航、后端 README、前端 README、小程序 README、后端模块索引、产品区各 README；扩写 `core` 与六个业务模块 README、工程文档中心、数据库说明；同步更新 CONTRIBUTING、PR 模板与 ESLint 忽略路径。
 - 精简根/后端/前端/小程序 README，统一为“角色入口 + 目录地图 + 必要规则 + 链接”结构；新增 `scripts/check-docs.py`、`npm run check:docs` 并接入 CI 检查本地链接与表格。
 - 原始材料规范化命名：`product/reference/presentation/`（`deltascope-mvp-presentation.pptx/.pptd`）、`recommendation-form.docx`、`yiban-registration-form.docx`，同步更新引用；删除 `backend/uploads/` 中 3 个历史运行上传文件，`.gitignore` 移除失效 `docx/` 规则。
-- 代码清理（无行为变化）：`AssessmentPublicApi` 移除跨模块未使用的 `get_current_question`；`AssessmentService` 复用 `Clock` 类型；移除未使用的 `StudentBasic` DTO；`community` 频道定义收口为单一常量；`app.js` 移除未使用的 `globalData.baseUrl/logoUrl`。
+- 代码清理（无行为变化）：`WeeklyPracticePublicApi` 移除跨模块未使用的 `get_current_question`；`WeeklyPracticeService` 复用 `Clock` 类型；移除未使用的 `StudentBasic` DTO；`knowledge_commons` 频道定义收口为单一常量；`app.js` 移除未使用的 `globalData.baseUrl/logoUrl`。
 
 ## [1.0.0] - 2026-12-22
 
@@ -27,9 +28,9 @@
 
 ### 架构与数据
 
-- 后端为 Flask 模块化单体：`app/core` 提供配置、数据库/事务、错误、HTTP、鉴权与令牌机制；`app/modules` 包含 `identity、assessment、community、learning、insight、media` 六个业务模块，跨模块仅通过 `public.py` Protocol 协作。
+- 后端为 Flask 模块化单体：`app/core` 提供配置、数据库/事务、错误、HTTP、鉴权与令牌机制；`app/modules` 包含 `identity、weekly_practice、knowledge_commons、learning、learning_archive、media` 六个业务模块，跨模块仅通过 `public.py` Protocol 协作。
 - `Settings` 显式注入与 `Container` 组合根；仓储只接收 `conn`，service 控制事务边界；统一使用 Pydantic 请求/响应 DTO 与 `{code, message, data}` 接口包。
-- 数据库使用 Alembic 版本化迁移：`users` 支持正式 admin 角色，建立外键、索引与唯一约束，`student_scores` 作为评估域分数投影，`learning_events` 由 insight 独占写入。
+- 数据库使用 Alembic 版本化迁移：`users` 支持正式 admin 角色，建立外键、索引与唯一约束，`student_scores` 作为评估域分数投影，`learning_events` 由 learning_archive 独占写入。
 - 提供 `python manage.py migrate / bootstrap-admin / setup` 管理命令；Docker Compose 启动时自动迁移与初始化管理员。
 - 小程序采用 `core（config/constants/request/session/page-guard）→ services → presenters → pages` 分层，统一 Bearer Token 与 401 处理，页面不直接访问网络层或登录缓存。
 

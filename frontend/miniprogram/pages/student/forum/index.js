@@ -1,4 +1,4 @@
-const communityService = require("../../../services/community");
+const knowledgeCommonsService = require("../../../services/knowledge-commons");
 const { CHANNELS, ROUTES } = require("../../../core/constants");
 const { postCard, columns, matches, openCard } = require("../../../presenters/feed");
 
@@ -33,7 +33,7 @@ Page({
     this._requestId = requestId;
     this.setData({ loading: true, loadError: "" });
     try {
-      const res = await communityService.fetchForum(this.data.activeFilter);
+      const res = await knowledgeCommonsService.fetchForum(this.data.activeFilter);
       if (requestId !== this._requestId) return;
       this._posts = (res.data.posts || []).map(postCard);
       this.applyFilter();

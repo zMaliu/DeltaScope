@@ -2,7 +2,7 @@
 
 > 文档状态：工作稿（MVP 仅事件计数/看板/排行榜；档案与错题库为目标规则）
 > 对应总纲：[产品设计与业务规则](../product-design.md) 第 3.4、5.4、5.5.3、8 节
-> 代码现状：`backend/app/modules/insight/`、前端 `pages/student/{learning,ranking}`、`pages/user/info` 已实现看板/排行 MVP
+> 代码现状：`backend/app/modules/learning_archive/`、前端 `pages/student/{learning,ranking}`、`pages/user/info` 已实现看板/排行 MVP
 > 关联待确认：Q07、Q08、Q13、Q15、Q16、Q19
 
 ## 1. 模块定位
@@ -34,9 +34,9 @@
 
 | 页面 | 大概结构 | 现有关联接口 |
 |---|---|---|
-| `pages/student/learning`（学习 Tab） | “我的学习”标题+副标题；学习摘要卡（3 个统计数：累计作答/批改反馈/学习分享，来自 `stats.submitted/graded/forum_posts`）；入口行（每周一题、课程资料库）；「学习记录」固定维度列表（每周一题、批改反馈、论坛活跃、资源学习，每项文案+百分比进度条）；「探索实验室」知识地图入口 | `GET /api/student/learning-dashboard` |
-| `pages/user/info`（我的 Tab，学生态） | 头像/昵称/身份/学校/编辑；学习档案摘要条（累计作答、批改反馈、学习分享三项，读取 `stats`）；菜单入口（每周一题/教师工作台/权限管理、课程资料库、个人信息折叠区、教师认证卡、退出）；教师认证弹窗输入认证码 | `GET /api/common/profile/me`、`GET /api/student/learning-dashboard`、`POST /api/common/auth/select-role` |
-| `pages/student/ranking`（成长榜） | 标题“本周积分排行榜”；排行卡片列表（名次徽章、昵称、可选总分、周积分、本人可点击“查看评语 >”）；空状态 | `GET /api/common/ranking?limit=50`（公开） |
+| `pages/student/learning`（学习 Tab） | “我的学习”标题+副标题；学习摘要卡（3 个统计数：累计作答/批改反馈/学习分享，来自 `stats.submitted/graded/forum_posts`）；入口行（每周一题、课程资料库）；「学习记录」固定维度列表（每周一题、批改反馈、论坛活跃、资源学习，每项文案+百分比进度条）；「探索实验室」知识地图入口 | `GET /api/learning-archive/dashboard` |
+| `pages/user/info`（我的 Tab，学生态） | 头像/昵称/身份/学校/编辑；学习档案摘要条（累计作答、批改反馈、学习分享三项，读取 `stats`）；菜单入口（每周一题/教师工作台/权限管理、课程资料库、个人信息折叠区、教师认证卡、退出）；教师认证弹窗输入认证码 | `GET /api/identity-access/profile/me`、`GET /api/learning-archive/dashboard`、`POST /api/identity-access/auth/select-role` |
+| `pages/student/ranking`（成长榜） | 标题“本周积分排行榜”；排行卡片列表（名次徽章、昵称、可选总分、周积分、本人可点击“查看评语 >”）；空状态 | `GET /api/learning-archive/ranking?limit=50`（公开） |
 
 当前看板维度/百分比为线性经验值（提交×25、批改×25、发帖×20、浏览×15，封顶 100），建议文案固定；“每周一题”统计的是全部历史提交；`resource_views` 恒为 0。
 
@@ -106,9 +106,9 @@
 
 ### 4.5 学情看板、排行榜与教师匿名视图
 
-- **当前学生看板（已实现）**：`get_dashboard(user_id)` 读取事件计数（一次连接）+ assessment 提交统计（另一次连接），返回 `dimensions`（四固定维度）、`suggestions`（三条固定建议）、`stats` 结构化字段；前端统计卡/我的页只读 `stats` 数值，不解析中文文案。当前仅 `forum_post` 事件真实上报，`resource_view` 0；建议文案中的“学情预测”无实现。
+- **当前学生看板（已实现）**：`get_dashboard(user_id)` 读取事件计数（一次连接）+ weekly_practice 提交统计（另一次连接），返回 `dimensions`（四固定维度）、`suggestions`（三条固定建议）、`stats` 结构化字段；前端统计卡/我的页只读 `stats` 数值，不解析中文文案。当前仅 `forum_post` 事件真实上报，`resource_view` 0；建议文案中的“学情预测”无实现。
 - **目标学生看板**：用个人档案指标替代/扩展启发式百分比：反复错点数、近期错因 Top N、知识点掌握状态、周题/再练进展、推荐再练/知识卡；保留 `stats` 结构化输出约定，具体新字段随迭代与契约更新。
-- **当前排行榜（已实现）**：公开 `GET /api/common/ranking?limit=`（1～100，默认 50）；参与人=所有 role=student；周积分=已批改提交且题目 `deadline` 所在周（数据库 `YEARWEEK(deadline,1)=YEARWEEK(NOW(),1)`）按学生 `SUM(score)`；总分=`student_scores` 投影；排序 `(无周积分记录, -周积分, 首次提交时间或 datetime.max, user_id)`，先全量取数内存排序再截取；响应包含 `teacher_comment`（各聚合 `MAX`）。
+- **当前排行榜（已实现）**：公开 `GET /api/learning-archive/ranking?limit=`（1～100，默认 50）；参与人=所有 role=student；周积分=已批改提交且题目 `deadline` 所在周（数据库 `YEARWEEK(deadline,1)=YEARWEEK(NOW(),1)`）按学生 `SUM(score)`；总分=`student_scores` 投影；排序 `(无周积分记录, -周积分, 首次提交时间或 datetime.max, user_id)`，先全量取数内存排序再截取；响应包含 `teacher_comment`（各聚合 `MAX`）。
 - **排行榜目标**：定位为辅助激励而非中心；教师评语仅本人与教师可见，公开响应不得包含；范围（课程/教学班/全站）、是否需登录、保留哪些指标待 Q16。
 - **教师匿名视图**：仅所负责教学班聚合：参与率、归档率、错因分布、典型错误步骤、提交/批改进度；不出现学生姓名/ID/原始对话/个人错题原文；小班最小聚合人数阈值待 Q15。
 
@@ -123,7 +123,7 @@
 
 ### 4.7 事件、回写与隐私规则
 
-- `learning_events` 由 insight 独占写入；目标事件类型覆盖真实学习动作（论坛发帖、资源浏览、周题/错题归档、交互研习步骤/完成、再练等），写入 `metadata` 记录必要上下文（ID/结果/时间），避免把敏感原文直接写入事件表。
+- `learning_events` 由 learning_archive 独占写入；目标事件类型覆盖真实学习动作（论坛发帖、资源浏览、周题/错题归档、交互研习步骤/完成、再练等），写入 `metadata` 记录必要上下文（ID/结果/时间），避免把敏感原文直接写入事件表。
 - 事件/档案回写应可追溯（来源场景 + 来源 ID + 时间 + 版本/状态）；同一动作重试需幂等或可去重（目标，设计待架构细化）。
 - 教师端只接收匿名聚合；管理员默认不查看个人学习档案；外部模型最小化传输、脱敏（Q14/Q15）。
 - 数据保留期、删除/隐藏、导出、关闭个性化推荐等权利待 Q07/Q15/Q18 确认后形成可验收条款。
@@ -134,11 +134,11 @@
 
 | 编号 | 验收条件 |
 |---|---|
-| LA-C01 | 学生访问 `GET /api/student/learning-dashboard` 需 student 角色；返回 `dimensions`（4 个维度含 label/value/percent）、`suggestions`（3 条）、`stats{submitted,graded,forum_posts,resource_views}`；统计只针对令牌中的当前学生 |
+| LA-C01 | 学生访问 `GET /api/learning-archive/dashboard` 需 student 角色；返回 `dimensions`（4 个维度含 label/value/percent）、`suggestions`（3 条）、`stats{submitted,graded,forum_posts,resource_views}`；统计只针对令牌中的当前学生 |
 | LA-C02 | 学生提交/教师批改后，看板 `stats.submitted/graded` 正确反映其提交与已批改数；学生发帖成功（同一事务）后 `stats.forum_posts` 增加；`resource_views` 当前恒为 0（直到资源浏览上报实现） |
 | LA-C03 | 学习页统计卡/我的页统计只读取 `stats` 数值字段，不解析维度中文文案；接口失败时页面显示错误/重试或保留“—”占位而非伪 0（现有测试/页面行为） |
 | LA-C04 | 排行榜接口 `limit` 限制 1～100 并正确截断；返回字段包含 `user_id、nickname、avatar_url、week_score、total_score、question_id、teacher_comment`；排序按周积分降序、首次提交时间升序、user_id 升序，无周积分记录者排最后（现有基线） |
-| LA-C05 | 论坛发帖后 `learning_events` 产生 `forum_post` 事件；`InsightService.record_activity(..., conn=conn)` 复用调用方连接（由发帖事务覆盖） |
+| LA-C05 | 论坛发帖后 `learning_events` 产生 `forum_post` 事件；`LearningArchiveService.record_activity(..., conn=conn)` 复用调用方连接（由发帖事务覆盖） |
 
 ### 5.2 目标规则验收【目标规则】（依赖 Q 的条目确认后冻结）
 

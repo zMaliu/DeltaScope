@@ -5,13 +5,15 @@
 ## 所属模块
 
 - [ ] backend/app/core
-- [ ] identity
-- [ ] assessment
-- [ ] community
-- [ ] learning
-- [ ] insight
-- [ ] media
-- [ ] frontend core/services/presenters
+- [ ] identity_access（身份、课程与权限）
+- [ ] weekly_practice（周题精练）
+- [ ] knowledge_commons（智库共研）
+- [ ] learning_content（学习内容与知识图谱）
+- [ ] learning_archive（学习档案与学情洞察）
+- [ ] media_upload（图片上传与访问）
+- [ ] supermath_ai（接口骨架/目标实现）
+- [ ] interactive_study（接口骨架/目标实现）
+- [ ] frontend core/services/presenters/pages
 - [ ] 产品设计（product/）
 - [ ] 文档 / 工程配置 / 目录 README
 

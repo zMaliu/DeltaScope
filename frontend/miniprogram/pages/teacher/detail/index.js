@@ -1,4 +1,4 @@
-const assessmentService = require("../../../services/assessment");
+const weeklyPracticeService = require("../../../services/weekly-practice");
 const CONFIG = require("../../../core/config");
 const { ROLES } = require("../../../core/constants");
 const { requireRole } = require("../../../core/page-guard");
@@ -18,7 +18,7 @@ Page({
     this.loadSubmission();
   },
   async loadSubmission() {
-    const res = await assessmentService.fetchSubmissionDetail(this.data.submissionId);
+    const res = await weeklyPracticeService.fetchSubmissionDetail(this.data.submissionId);
     this.setData({
       submission: res.data || null,
       score: res.data ? res.data.score || "" : "",
@@ -39,7 +39,7 @@ Page({
   },
   async submitGrade() {
     if (!this.data.submission) return;
-    await assessmentService.gradeSubmission({
+    await weeklyPracticeService.gradeSubmission({
       submissionId: this.data.submission.id,
       score: Number(this.data.score),
       teacherComment: this.data.teacherComment

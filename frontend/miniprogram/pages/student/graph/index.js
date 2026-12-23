@@ -1,4 +1,4 @@
-const learningService = require("../../../services/learning");
+const learningContentService = require("../../../services/learning-content");
 
 Page({
   data: {
@@ -12,7 +12,7 @@ Page({
   async loadGraph() {
     this.setData({ loading: true, loadError: "" });
     try {
-      const res = await learningService.fetchKnowledgeGraph();
+      const res = await learningContentService.fetchKnowledgeGraph();
       this.setData({ nodes: res.data.nodes || [] });
     } catch (error) {
       this.setData({ loadError: error.message || "知识目录加载失败，请重试" });

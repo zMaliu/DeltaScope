@@ -23,7 +23,7 @@ def migrate(settings: Settings) -> None:
 
 def bootstrap_admin(settings: Settings) -> None:
     container = Container(settings)
-    user_id = container.identity.bootstrap_admin()
+    user_id = container.identity_access.bootstrap_admin()
     print(f"Admin account '{settings.admin_account}' is ready (user_id={user_id}).")
 
 

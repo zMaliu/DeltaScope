@@ -1,7 +1,7 @@
-const assessmentService = require("../../../services/assessment");
-const insightService = require("../../../services/insight");
-const communityService = require("../../../services/community");
-const learningService = require("../../../services/learning");
+const weeklyPracticeService = require("../../../services/weekly-practice");
+const learningArchiveService = require("../../../services/learning-archive");
+const knowledgeCommonsService = require("../../../services/knowledge-commons");
+const learningContentService = require("../../../services/learning-content");
 const CONFIG = require("../../../core/config");
 const { ROLES, ROUTES } = require("../../../core/constants");
 const { requireRole } = require("../../../core/page-guard");
@@ -72,7 +72,7 @@ Page({
   },
   async loadLearning() {
     try {
-      const res = await insightService.fetchLearningDashboard();
+      const res = await learningArchiveService.fetchLearningDashboard();
       const stats = (res.data && res.data.stats) || {};
       this.setData({
         submittedCount: Number(stats.submitted) || 0,
@@ -84,7 +84,7 @@ Page({
   },
   async loadQuestion() {
     try {
-      const res = await assessmentService.fetchCurrentQuestion();
+      const res = await weeklyPracticeService.fetchCurrentQuestion();
       const question = res.data
         ? {
             ...res.data,
@@ -95,7 +95,7 @@ Page({
         : null;
       this.setData({ question, result: null, expired: false, status: "", statusText: question ? "待完成" : "待发布" });
       if (question) {
-        const result = await assessmentService.fetchAnswerResult(question.id);
+        const result = await weeklyPracticeService.fetchAnswerResult(question.id);
         const status = result.data ? result.data.status : "";
         this.setData({
           result: result.data,
@@ -111,11 +111,11 @@ Page({
   },
   async loadFeed() {
     const results = await Promise.all([
-      communityService
+      knowledgeCommonsService
         .fetchForum()
         .then((res) => ({ posts: res.data.posts || [] }))
         .catch(() => ({ failed: true, posts: [] })),
-      learningService
+      learningContentService
         .fetchResources("")
         .then((res) => ({ resources: res.data.resources || [] }))
         .catch(() => ({ failed: true, resources: [] }))

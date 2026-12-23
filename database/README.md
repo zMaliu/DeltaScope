@@ -7,14 +7,14 @@
 
 | 表 | 所属后端模块 | 说明 |
 |---|---|---|
-| `users` | `identity` | 账号、PBKDF2 密码哈希、昵称头像、角色枚举 `teacher/student/admin`、学籍资料；不含 openid、不含总分 |
-| `questions` | `assessment` | 周题：题干、图片 JSON、满分 DECIMAL、截止时间、状态；FK teacher_id→users |
-| `submissions` | `assessment` | 作答：图片 JSON、分数、评语、状态、时间；唯一键 `(question_id, student_id)`；FK→questions/users |
-| `student_scores` | `assessment` | 分数投影：`user_id PK`、`total_score DECIMAL(10,2)`；批改事务内按差值 UPSERT 维护；FK users ON DELETE CASCADE |
-| `learning_resources` | `learning` | 学习资源内容、分类、状态（draft/published/planning）、排序 |
-| `knowledge_nodes` | `learning` | 知识点节点：自引用 `parent_id` 外键、课程、难度、状态、排序 |
-| `forum_posts` | `community` | 论坛帖子：作者可空（官方示例帖 NULL）、四频道、内容、状态、`reply_count`（预留） |
-| `learning_events` | `insight` | 学习行为事件：`user_id`、`event_type`、`target_type/target_id`、`metadata JSON`、`created_at`；FK users ON DELETE CASCADE |
+| `users` | `identity_access` | 账号、PBKDF2 密码哈希、昵称头像、角色枚举 `teacher/student/admin`、学籍资料；不含 openid、不含总分 |
+| `questions` | `weekly_practice` | 周题：题干、图片 JSON、满分 DECIMAL、截止时间、状态；FK teacher_id→users |
+| `submissions` | `weekly_practice` | 作答：图片 JSON、分数、评语、状态、时间；唯一键 `(question_id, student_id)`；FK→questions/users |
+| `student_scores` | `weekly_practice` | 分数投影：`user_id PK`、`total_score DECIMAL(10,2)`；批改事务内按差值 UPSERT 维护；FK users ON DELETE CASCADE |
+| `learning_resources` | `learning_content` | 学习资源内容、分类、状态（draft/published/planning）、排序 |
+| `knowledge_nodes` | `learning_content` | 知识点节点：自引用 `parent_id` 外键、课程、难度、状态、排序 |
+| `forum_posts` | `knowledge_commons` | 论坛帖子：作者可空（官方示例帖 NULL）、四频道、内容、状态、`reply_count`（预留） |
+| `learning_events` | `learning_archive` | 学习行为事件：`user_id`、`event_type`、`target_type/target_id`、`metadata JSON`、`created_at`；FK users ON DELETE CASCADE |
 
 迁移历史：`0001_initial_schema` 创建上述 8 张表、外键与索引；`0002_seed_content` 幂等写入 3 条资源、2 条示例帖、5 个知识节点。
 

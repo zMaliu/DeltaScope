@@ -61,7 +61,7 @@ pip install pre-commit && pre-commit install
 ### 2.1 分层与命名
 
 - 业务代码只允许放在 `backend/app/modules/<module>/`，一个模块至少包含 `router.py、schemas.py、service.py、repository.py、README.md`；需要被其他模块读取时增加 `public.py` Protocol。
-- 路由函数命名使用资源动作；Blueprint 名称全局唯一（当前：identity、assessment_student、assessment_teacher、community、learning、insight_common、insight_student、media_api、media_files）。
+- 路由函数命名使用资源动作；Blueprint 名称全局唯一（当前：identity_access、weekly_practice_student、weekly_practice_teacher、knowledge_commons、learning_content、learning_archive_ranking、learning_archive_student、media_upload_api、media_upload_files、supermath_ai、interactive_study）。
 - Service 使用类封装，依赖通过构造函数注入（`db`、其他模块 public 接口、Settings 等），不允许模块级可写全局状态。
 - Repository 函数签名第一个参数为 `conn: Any`，只做参数化 SQL 与行映射/JSON 解码；禁止 `commit/rollback`、禁止访问 Flask `g/request`。
 - 跨模块只能 `from app.modules.<other>.public import ...Protocol` 并按 Protocol 调用；不支持导入其他模块 service/repository/orm。
@@ -84,7 +84,7 @@ pip install pre-commit && pre-commit install
 
 - 写用例（甚至读改写）在 Service 使用 `with self._db.transaction() as conn:`，把同一 `conn` 传给该事务内所有 repository 调用；成功提交、异常回滚自动完成。
 - 只读查询使用 `with self._db.connection() as conn:`，离开上下文自动关闭。
-- 需要多个模块共同完成的写操作（如 community 发帖 + insight 事件），由发起模块开启事务并把 `conn` 传给被调用 public 方法。
+- 需要多个模块共同完成的写操作（如 knowledge_commons 发帖 + learning_archive 事件），由发起模块开启事务并把 `conn` 传给被调用 public 方法。模块目录/API 前缀/前端 service 统一按产品模块 slug 命名（snake_case / kebab-case）。
 - 业务 SQL 参数化；动态排序/表名不可直接拼用户输入；模糊查询采用现有参数绑定模式。
 - 数据所有权见架构文档；派生数据只允许所属模块写入。
 
@@ -148,7 +148,7 @@ pip install pre-commit && pre-commit install
 
 - 主分支可运行；禁止直接推送未验证代码到 main，所有改动通过 PR + CI。
 - 小步提交：每个 PR 聚焦一个模块/一个目标；架构调整与业务规则变更尽量分开；不提交大体积二进制、运行缓存、真实上传。
-- 提交信息：`<type>(<scope>): <summary>`，type ∈ feat/fix/test/docs/chore/perf/build/ci/style；scope 使用模块名（identity、assessment、community、learning、insight、media、frontend、ci、docs 等）。
+- 提交信息：`<type>(<scope>): <summary>`，type ∈ feat/fix/test/docs/chore/perf/build/ci/style；scope 使用产品模块名（identity-access、weekly-practice、knowledge-commons、interactive-study、learning-archive、identity-access、learning-content、media-upload、supermath-ai、frontend、ci、docs 等）。
 - PR 模板自检清单必须勾选；涉及架构边界/技术选型变更需新增 ADR（`docs/adr/ADR-XXXX-*.md`），并更新 [ADR 索引](adr/README.md)。
 - 代码评审至少关注：模块归属、依赖规则、DTO/错误契约、事务与数据所有权、迁移可回滚、测试与文档同步。
 

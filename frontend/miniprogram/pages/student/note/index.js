@@ -1,5 +1,5 @@
-const communityService = require("../../../services/community");
-const learningService = require("../../../services/learning");
+const knowledgeCommonsService = require("../../../services/knowledge-commons");
+const learningContentService = require("../../../services/learning-content");
 const { CHANNEL_LABELS, ROUTES } = require("../../../core/constants");
 const { formatDate } = require("../../../utils/date");
 
@@ -24,8 +24,8 @@ Page({
     const isResource = this.data.kind === "resource";
     try {
       const res = isResource
-        ? await learningService.fetchResourceDetail(id)
-        : await communityService.fetchForumPost(id);
+        ? await learningContentService.fetchResourceDetail(id)
+        : await knowledgeCommonsService.fetchForumPost(id);
       const detail = res.data || null;
       const author =
         detail && detail.author_name

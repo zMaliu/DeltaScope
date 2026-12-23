@@ -2,7 +2,7 @@
 
 > 文档状态：工作稿（MVP 资源目录/知识目录已实现；知识体系支撑目标规则待 Q17）
 > 对应总纲：[产品设计与业务规则](../product-design.md) 第 3.4、5.5.2 节
-> 代码现状：`backend/app/modules/learning/`、前端 `pages/student/{learning,resources,graph,note}` 已实现资源列表/详情与知识节点展示
+> 代码现状：`backend/app/modules/learning_content/`、前端 `pages/student/{learning,resources,graph,note}` 已实现资源列表/详情与知识节点展示
 > 关联待确认：Q08、Q12、Q17、Q19
 
 ## 1. 模块定位
@@ -61,17 +61,17 @@
 
 ### 4.2 当前资源中心（已实现）
 
-- 列表接口：`GET /api/student/resources?category=`（student），`WHERE status IN ('published','planning')`，可选 `category` 精确过滤，`ORDER BY sort_order ASC, id ASC LIMIT 30`。
+- 列表接口：`GET /api/learning-content/resources?category=`（student），`WHERE status IN ('published','planning')`，可选 `category` 精确过滤，`ORDER BY sort_order ASC, id ASC LIMIT 30`。
 - 固定筛选项：`[{label:"全部",value:""},{label:"课程资料",value:"course"},{label:"题目解析",value:"solution"},{label:"备考专题",value:"exam"}]`；category 不校验枚举，未知值返回空列表。
 - 列表字段：`id、category、course、title、summary、status、sort_order`；`planning` 与 `published` 对学生均可见，前端分别显示“查看资料说明/资料筹备中”。
-- 详情接口：`GET /api/student/resources/<id>`（student），仅 `published/planning` 可查看；返回 `id、category、course、title、summary、status`（不返回 `content`、`sort_order`）；不存在/不可查看抛 `ValueError("资源不存在或暂不可查看")` → 400。
+- 详情接口：`GET /api/learning-content/resources/<id>`（student），仅 `published/planning` 可查看；返回 `id、category、course、title、summary、status`（不返回 `content`、`sort_order`）；不存在/不可查看抛 `ValueError("资源不存在或暂不可查看")` → 400。
 - 当前种子（0002）：3 条 planning 资源（数学分析章节笔记、每周一题优秀解法、考研数学可视化专题），因此目前实际列表均为“筹备中”说明，无已发布正文内容。
 - 前端搜索：资源页先按分类加载列表，再在本地对标题/摘要/标签做关键词匹配；分类切换重新请求；空态提示换关键词/分类。
-- 当前不写 `learning_events`：`resource_view` 未上报，insight 看板资源学习恒为 0。
+- 当前不写 `learning_events`：`resource_view` 未上报，learning_archive 看板资源学习恒为 0。
 
 ### 4.3 当前知识图谱（已实现）
 
-- 接口：`GET /api/student/knowledge-graph?course=`（student），`WHERE 1=1` + 可选 `course` 精确过滤，`ORDER BY sort_order ASC, id ASC`。
+- 接口：`GET /api/learning-content/knowledge-graph?course=`（student），`WHERE 1=1` + 可选 `course` 精确过滤，`ORDER BY sort_order ASC, id ASC`。
 - 返回 `{nodes: KnowledgeNodeResponse[], rules: string[]}`；节点字段：`id、parent_id?、course、name、description、difficulty、sort_order、status`；`status ∈ planning/available` 均返回。
 - `rules` 固定三条展示文案：每个知识点对应一个星球节点；完成测试或每周一题后点亮节点；后续由学情数据推荐下一站——其中点亮/推荐目前无真实业务实现。
 - 种子节点：数学分析（极限初探/导数利刃/积分领地/泰勒迷宫）、高等代数（线性空间）；知识地图页当前仅平铺展示目录，不构建父子树、不显示掌握度/练习。
@@ -101,11 +101,11 @@
 
 | 编号 | 验收条件 |
 |---|---|
-| LC-C01 | 学生访问 `GET /api/student/resources` 返回固定 filters 与按 `sort_order ASC,id ASC` 排序的最多 30 条 `published/planning` 资源；按合法 category 精确过滤；未知 category 返回空列表不报错；未登录 401、非学生 403 |
+| LC-C01 | 学生访问 `GET /api/learning-content/resources` 返回固定 filters 与按 `sort_order ASC,id ASC` 排序的最多 30 条 `published/planning` 资源；按合法 category 精确过滤；未知 category 返回空列表不报错；未登录 401、非学生 403 |
 | LC-C02 | 学生访问资源详情：存在且 `published/planning` 返回 `id/category/course/title/summary/status`；`draft` 或不存在返回 400“资源不存在或暂不可查看” |
-| LC-C03 | 学生访问 `GET /api/student/knowledge-graph?course=` 返回按 `sort_order,id` 排序的节点列表（字段含 `parent_id`、难度、状态等）与三条固定 rules；course 精确过滤生效；未登录 401、非学生 403 |
+| LC-C03 | 学生访问 `GET /api/learning-content/knowledge-graph?course=` 返回按 `sort_order,id` 排序的节点列表（字段含 `parent_id`、难度、状态等）与三条固定 rules；course 精确过滤生效；未登录 401、非学生 403 |
 | LC-C04 | 资料库页面支持分类切换、关键词本地过滤、资源行状态文案、空/加载/错误状态；知识地图页展示“内容筹备中”与节点目录；资源详情页对 planning 展示筹备提示且不展示下载/正文假入口 |
-| LC-C05 | 当前资源接口/知识图谱接口不写 `learning_events`（`resource_view` 恒 0，属于已知边界）；前端通过 `services/learning.js` 调用，不直接 `wx.request` |
+| LC-C05 | 当前资源接口/知识图谱接口不写 `learning_events`（`resource_view` 恒 0，属于已知边界）；前端通过 `services/learning-content.js` 调用，不直接 `wx.request` |
 
 ### 5.2 目标规则验收【目标规则】（依赖 Q17/Q08 的条目确认后冻结）
 

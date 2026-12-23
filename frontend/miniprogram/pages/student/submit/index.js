@@ -1,5 +1,5 @@
-const assessmentService = require("../../../services/assessment");
-const { chooseAndCompressImages, uploadImages } = require("../../../services/upload");
+const weeklyPracticeService = require("../../../services/weekly-practice");
+const { chooseAndCompressImages, uploadImages } = require("../../../services/media-upload");
 const { ROLES } = require("../../../core/constants");
 const { requireRole } = require("../../../core/page-guard");
 
@@ -36,7 +36,7 @@ Page({
     wx.showLoading({ title: "提交中...", mask: true });
     try {
       const imageUrls = await uploadImages(this.data.images);
-      await assessmentService.submitAnswer(this.data.questionId, imageUrls);
+      await weeklyPracticeService.submitAnswer(this.data.questionId, imageUrls);
       wx.hideLoading();
       wx.showToast({ title: "提交成功", icon: "success" });
       setTimeout(() => {
