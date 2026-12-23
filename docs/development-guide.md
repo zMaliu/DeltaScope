@@ -149,7 +149,7 @@ pip install pre-commit && pre-commit install
 - 主分支可运行；禁止直接推送未验证代码到 main，所有改动通过 PR + CI。
 - 小步提交：每个 PR 聚焦一个模块/一个目标；架构调整与业务规则变更尽量分开；不提交大体积二进制、运行缓存、真实上传。
 - 提交信息：`<type>(<scope>): <summary>`，type ∈ feat/fix/test/docs/chore/perf/build/ci/style；scope 使用模块名（identity、assessment、community、learning、insight、media、frontend、ci、docs 等）。
-- PR 模板自检清单必须勾选；涉及架构边界/技术选型变更需新增 ADR（`docs/decisions/ADR-XXXX-*.md`）。
+- PR 模板自检清单必须勾选；涉及架构边界/技术选型变更需新增 ADR（`docs/adr/ADR-XXXX-*.md`），并更新 [ADR 索引](adr/README.md)。
 - 代码评审至少关注：模块归属、依赖规则、DTO/错误契约、事务与数据所有权、迁移可回滚、测试与文档同步。
 
 ## 6. Definition of Done

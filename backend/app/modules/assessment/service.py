@@ -1,8 +1,7 @@
-from datetime import datetime
 from decimal import Decimal
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
-from app.core.clock import system_clock
+from app.core.clock import Clock, system_clock
 from app.core.database import Database
 from app.modules.assessment import repository as repo
 from app.modules.assessment.models import QuestionModel, SubmissionModel
@@ -14,7 +13,7 @@ from app.modules.assessment.schemas import (
 
 
 class AssessmentService:
-    def __init__(self, db: Database, now: Optional[Callable[[], datetime]] = None) -> None:
+    def __init__(self, db: Database, now: Optional[Clock] = None) -> None:
         self._db = db
         self._now = now or system_clock
 

@@ -1,7 +1,8 @@
 # 观微元 DeltaScope 架构设计
 
 > 版本：1.0（模块化单体）
-> 决策记录见 [ADR-0001](decisions/ADR-0001-modular-monolith.md) ～ [ADR-0004](decisions/ADR-0004-frontend-core-services-session.md)。
+> 产品目标与业务规则见 [产品设计与业务规则](../product/product-design.md)；本文描述当前代码架构与演进边界。
+> 决策记录见 [ADR-0001](adr/ADR-0001-modular-monolith.md) ～ [ADR-0004](adr/ADR-0004-frontend-core-services-session.md)。
 
 ## 1. 架构目标与约束
 
@@ -103,7 +104,7 @@ backend/
 | 模块 | 用例职责 | 拥有的表 | 对外公开能力（`public.py`） | 路由前缀 |
 |---|---|---|---|---|
 | `identity` | 注册、登录、角色切换/教师认证、管理员用户搜索与角色授予/撤销、个人资料、bootstrap 管理员 | `users` | `IdentityPublicApi.list_student_basics()` | `/api/common` 的 auth/profile/admin 路由 |
-| `assessment` | 出题、当前题、提交、结果、待批改/详情、批改与重批、分数投影维护 | `questions`、`submissions`、`student_scores` | `AssessmentPublicApi`：学生提交统计、周批改汇总、总分映射、当前题 | `/api/student`、`/api/teacher` 的题目/答卷路由 |
+| `assessment` | 出题、当前题、提交、结果、待批改/详情、批改与重批、分数投影维护 | `questions`、`submissions`、`student_scores` | `AssessmentPublicApi`：学生提交统计、周批改汇总、总分映射 | `/api/student`、`/api/teacher` 的题目/答卷路由 |
 | `community` | 论坛频道、帖子列表/详情/发布；发布时调用 insight 记录活动 | `forum_posts` | 无跨模块读取 | `/api/student/forum*` |
 | `learning` | 资源中心/详情、知识图谱 | `learning_resources`、`knowledge_nodes` | 无 | `/api/student/resources*`、`/knowledge-graph` |
 | `insight` | 学习事件写入与计数、学情看板、排行榜读模型组合 | `learning_events` | `InsightPublicApi.record_activity(..., conn=None)` | `/api/common/ranking`、`/api/student/learning-dashboard` |

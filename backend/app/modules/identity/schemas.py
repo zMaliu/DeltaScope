@@ -82,9 +82,3 @@ class ProfileResponse(BaseModel):
     grade: str = ""
     class_name: str = ""
     real_name: str = ""
-
-
-class StudentBasic(BaseModel):
-    user_id: int
-    nickname: str
-    avatar_url: Optional[str] = ""

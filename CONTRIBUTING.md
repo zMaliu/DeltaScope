@@ -3,7 +3,7 @@
 本项目是面向数学学习场景的微信小程序，后端为 Flask 模块化单体。开始前请先阅读：
 
 - [架构设计](docs/architecture.md)
-- [业务规则与产品设计](docs/product-design.md)
+- [产品工作区说明](product/README.md) · [业务规则与产品设计](product/product-design.md) · [产品模块文档索引](product/modules/README.md)
 - [接口契约](docs/api-contract.md)
 - [开发规范](docs/development-guide.md)
 - [测试策略](docs/testing.md)
@@ -26,6 +26,7 @@ python main.py
 cd ..
 npm ci
 npm run lint:frontend
+npm run check:docs
 npm run test:frontend
 ```
 

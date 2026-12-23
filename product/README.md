@@ -1,0 +1,69 @@
+# 产品设计工作区（product/）
+
+> 面向产品经理、产品设计、交互/视觉与需要理解业务规则的研发、测试。
+> 这里是产品决策与业务规则的唯一归档区；工程实现细节放在 `docs/` 与各代码工作区 README。
+
+## 1. 工作区结构
+
+```text
+product/
+├── README.md               # 本文件：产品工作区导航、维护规范
+├── product-design.md       # 产品设计与业务规则 v2.0（总纲，当前唯一正式主文档）
+├── modules/                # 后续按业务模块细化的产品设计文档（当前仅有索引与模板）
+│   └── README.md
+└── reference/              # 原始需求、汇报与原型材料（只读归档）
+    ├── README.md
+    ├── presentation/       # deltascope-mvp-presentation.pptx/.pptd/pages/media
+    └── *.docx              # recommendation-form.docx、yiban-registration-form.docx
+```
+
+## 2. 当前产品主文档
+
+### [产品设计与业务规则 v2.0](product-design.md)
+
+- **定位**：AI 时代面向高校数学及相关理工课程学习场景的微信小程序；SuperMath AI 为全局智能中枢，连接周题精练、智库共研、交互研习三个核心场景。
+- **核心闭环**：练习/提问/引导 → 记录 → 诊断 → 补强 → 再练；数据回流个人错题库、学习档案与公共知识库。
+- **当前包含**：修订说明、产品定位、总体框架、角色/课程/数据范围、SuperMath AI 规则（含验证状态模型）、三场景详细规则、学习档案/错题库/学情、公共支撑规则、非功能与 AI 质量、目标与 MVP 差距、迭代路线、20 项待确认问题（附录 A）。
+- **引用方法**：产品、设计、前端、后端、AI 工程、测试按章节引用；正文中的【待确认 Qxx】在确认前不作为既定验收需求。
+
+### 文档状态标签
+
+| 标签 | 含义 | 使用要求 |
+|---|---|---|
+| 【已实现】 | 当前仓库已有对应接口/页面 | 可直接作为现状与回归测试依据 |
+| 【目标规则】 | 已纳入新版产品设计、需要进入迭代 | 拆解任务/排期时引用，不可宣称已上线 |
+| 【待确认 Qxx】 | 方向明确但口径未定 | 先向产品负责人确认，再转为正式条款；不要自行补默认验收 |
+
+## 3. 后续模块详细设计（规划）
+
+`product/modules/` 用于后续逐模块展开细节；当前只有 [模块文档索引与模板](modules/README.md)。规划如下：
+
+| 规划文档 | 产品模块 | 主要对应代码（现状） | 主要内容 |
+|---|---|---|---|
+| `modules/supermath-ai.md` | SuperMath AI 智能中枢 | 暂无（规划中的 AI/Agent 编排模块） | 任务路由、五步闭环、工具调用、验证状态、记忆回写、降级与审计 |
+| `modules/weekly-practice.md` | 周题精练 | `backend/app/modules/assessment`；学生/教师周题页面 | 教学周期、题目/提交/批改/复盘、AI 错因归档、匿名共性错因 |
+| `modules/knowledge-commons.md` | 智库共研 | `backend/app/modules/community`（当前只有帖子） | 讨论/回复/互动、AI 归类、知识卡流转、公共知识库、内容治理 |
+| `modules/interactive-study.md` | 交互研习 | 暂无（规划中的新模块与页面） | 三阶段会话、分级提示、RAG 个性化、Lean 局部检查、会话档案 |
+| `modules/learning-archive.md` | 个人学习档案 / 错题库 / 学情洞察 | `backend/app/modules/insight`（当前计数/看板/排行） | 档案字段、错题生命周期、知识点掌握、指标口径、学生/教师视图 |
+| `modules/identity-access.md` | 身份、课程与权限 | `backend/app/modules/identity`（当前无课程/教学班） | 注册登录、角色变更、课程/教学班/成员、教师归属、数据可见性 |
+| `modules/learning-content.md` | 学习资源与知识图谱 | `backend/app/modules/learning` | 资源形态、知识点受控词表、与错题/知识卡/推荐关联 |
+| `modules/media-upload.md` | 图片上传与访问 | `backend/app/modules/media`、`frontend/miniprogram/services/upload.js` | 作答图片/题图规则、内容校验、访问控制、保留期 |
+
+> 说明：以上为文档规划，不是当前已存在的功能模块。代码模块名与产品场景名的完整对照见根 [README](../README.md#22-产品名称与代码模块对照)。
+
+## 4. 维护与更新规范
+
+1. **总纲先行**：定位、跨模块流程、角色与数据边界、验证状态模型只在 `product-design.md` 维护；模块文档只展开本模块细节并回链总纲对应章节，避免复制后分叉。
+2. **确认流程**：对待确认问题，按编号收集结论 → 更新正文对应条款、去掉待确认标签 → 若影响接口/数据模型/页面，同步更新 `docs/api-contract.md`、`docs/architecture.md`、相关模块/前端 README 与测试。
+3. **原型与规则一致**：PPT/原型仅作参考，若与主文档冲突（如笼统的“关键步骤已检查”），以主文档的验证状态规则为准并在设计稿修正；发现新材料冲突时记录到待确认清单。
+4. **原始材料只读**：`reference/` 只归档原件；新的调研、访谈、竞品、课堂试点反馈放 `reference/` 并在 `reference/README.md` 登记，提炼结论写入主文档或模块文档。
+5. **文件命名**：模块文档用全小写短横线英文名，例如 `weekly-practice.md`；新增或改名时同步更新 [模块文档索引](modules/README.md)、本文件与根 README。
+6. **变更记录**：主文档底部维护版本表；每次影响业务规则/范围/口径的修订都要更新版本、日期与说明。
+
+## 5. 相关入口
+
+- [根 README：项目总览与角色入口](../README.md)
+- [模块文档索引与模板](modules/README.md)
+- [原始材料说明](reference/README.md)
+- [接口契约](../docs/api-contract.md)（产品规则冻结后的技术契约）
+- [架构设计](../docs/architecture.md)（研发实现边界）

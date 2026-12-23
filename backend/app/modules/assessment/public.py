@@ -1,5 +1,5 @@
 from decimal import Decimal
-from typing import Any, Dict, List, Optional, Protocol
+from typing import Any, Dict, List, Protocol
 
 
 class AssessmentPublicApi(Protocol):
@@ -8,5 +8,3 @@ class AssessmentPublicApi(Protocol):
     def get_weekly_graded_summary(self) -> List[Dict[str, Any]]: ...
 
     def get_total_score_map(self) -> Dict[int, Decimal]: ...
-
-    def get_current_question(self) -> Optional[Dict[str, Any]]: ...

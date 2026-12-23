@@ -12,7 +12,8 @@
 - [ ] insight
 - [ ] media
 - [ ] frontend core/services/presenters
-- [ ] 文档 / 工程配置
+- [ ] 产品设计（product/）
+- [ ] 文档 / 工程配置 / 目录 README
 
 ## 自检清单
 
@@ -23,7 +24,7 @@
 - [ ] 前端页面不直接调用 `wx.request/wx.uploadFile`、不直接读写登录缓存
 - [ ] 已补充或更新单元测试/契约测试/集成测试
 - [ ] 本地通过 `ruff`、`black --check`、`mypy`、`pytest`、`eslint`、`prettier`、`node --test`
-- [ ] 同步更新了业务规则、接口契约或架构文档（如适用）
+- [ ] 同步更新了产品设计（product/）、接口契约、架构文档或对应目录 README（如适用）
 
 ## 验证记录
 

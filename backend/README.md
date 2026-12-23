@@ -1,0 +1,103 @@
+# 后端工作区（backend/）开发说明
+
+> 面向后端开发、测试与运维。业务规则见 [产品设计与业务规则](../product/product-design.md)，总体架构见 [架构设计](../docs/architecture.md)，接口字段见 [接口契约](../docs/api-contract.md)。
+
+## 1. 技术栈与定位
+
+Flask 模块化单体（`core + modules`）：单部署单元、单 MySQL 8 实例、不引入微服务/消息队列/ORM。运行环境 Python 3.9+（容器与 CI 用 3.11）、Flask 2.3、Pydantic 1.10、PyMySQL、Alembic。当前实现 MVP；AI/错题库/知识卡/交互研习等均为【目标规则】。
+
+## 2. 快速开始
+
+```bash
+cd backend
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt          # 仅运行可用 requirements.txt
+cp .env.example .env                          # 编辑 DB_*、ADMIN_PASSWORD、TOKEN_SECRET、TEACHER_AUTH_CODE
+set -a && source .env && set +a               # 后端不会自动加载 .env
+python manage.py setup                        # Alembic 迁移 + 幂等创建管理员
+python main.py                                # 默认 http://127.0.0.1:5051
+```
+
+- 健康检查：`GET /health/live`、`GET /health/ready`（数据库可用）。
+- Docker：根目录 `docker compose up -d --build`（容器命令 `python manage.py setup && python main.py`）；生产部署见 [部署与运维](../docs/deployment.md)。
+
+## 3. 目录地图
+
+```text
+backend/
+├── README.md / main.py / manage.py / alembic.ini / pyproject.toml / requirements*.txt / Dockerfile
+├── app/
+│   ├── __init__.py              # create_app(settings, container)：蓝图、request_id、全局错误处理、健康检查
+│   ├── container.py             # 唯一组合根：装配 Database/TokenService/Service/Blueprint
+│   ├── core/README.md           # 技术基座（config/database/errors/http/auth/clock/security）
+│   └── modules/README.md        # 六业务模块索引、规则、新增模块检查表
+│       └── identity/ assessment/ community/ learning/ insight/ media/   # 每目录含 README 与分层代码
+├── migrations/README.md         # Alembic env、versions（schema 唯一来源）
+└── tests/README.md              # 单元/契约/架构/MySQL 集成测试
+```
+
+每个业务模块固定分层：`router.py`（HTTP/鉴权/DTO）→ `schemas.py`（Pydantic 请求/响应）→ `service.py`（业务规则/事务/跨模块调用）→ `repository.py`（参数化 SQL，只接收 `conn`）；跨模块读取另提供 `public.py` Protocol，`assessment` 另有 `models.py`。模块细节看各自 README。
+
+## 4. 架构规则
+
+```text
+请求 → app/__init__.py（request_id / 错误处理 / 响应头）→ router(@auth_required, validated_json, ok(DTO))
+     → service(规则 + with db.transaction()/connection() + public Protocol 跨模块调用)
+     → repository(conn, SQL) → MySQL
+```
+
+- **依赖方向无环**：`community → insight → assessment / identity`；`learning`、`media` 只依赖 core；`core` 不导入任何 `app.modules`。
+- **跨模块只允许导入 `app.modules.<other>.public`**；不能导入其他模块的 service/repository/router/schemas/models；`backend/tests/test_architecture.py` 做 AST 导入守护。
+- **事务边界在 Service**：写用例 `with self._db.transaction() as conn:`，同一事务内所有 repository 复用同一 `conn`；只读用 `connection()`；Repository 不 commit/rollback、不访问 Flask `g/request`。
+- **数据所有权**：每张表只有一个写入方；派生总分 `student_scores` 由 `assessment` 独占维护；跨模块共同写入（如 community 发帖 + insight 事件）共享调用方 `conn`。
+- **响应/错误**：成功 `{"code":0,"data":...}`；`ApiError` 子类映射 401/403/409/400，`ValueError→400`，Pydantic 校验→400 带 `errors`，未知异常→500 并记录 `request_id`；所有响应带 `X-Request-ID`、`X-Content-Type-Options: nosniff`。
+- **认证**：自研 HMAC-SHA256 Bearer 令牌（`base64url(payload).hexsign`，默认 7 天）；`auth_required(role)` 只校验令牌声明，不回查数据库。
+
+## 5. 模块索引
+
+| 模块 | 职责 | 拥有的数据 | 对外 HTTP | 文档 |
+|---|---|---|---|---|
+| `identity` | 注册/登录/角色/资料/管理员 bootstrap | `users` | `/api/common`（auth/profile/admin） | [README](app/modules/identity/README.md) |
+| `assessment` | 周题发布、提交、批改/重批、总分投影 | `questions`、`submissions`、`student_scores` | `/api/student`、`/api/teacher` 题目/答卷 | [README](app/modules/assessment/README.md) |
+| `community` | 论坛四频道列表/详情/发帖 | `forum_posts` | `/api/student/forum*` | [README](app/modules/community/README.md) |
+| `learning` | 学习资源、知识图谱 | `learning_resources`、`knowledge_nodes` | `/api/student/resources*`、`knowledge-graph` | [README](app/modules/learning/README.md) |
+| `insight` | 学习事件、学情看板、排行榜读模型 | `learning_events` | `/api/common/ranking`、`/api/student/learning-dashboard` | [README](app/modules/insight/README.md) |
+| `media` | 图片上传与静态访问 | `UPLOADS_DIR` 文件 | `/api/common/upload`、`/uploads/*` | [README](app/modules/media/README.md) |
+
+公共 Protocol：`identity.list_student_basics()`；`assessment` 提供提交统计、周批改汇总、总分映射；`insight.record_activity(..., conn=None)`。详见 [模块索引](app/modules/README.md)。
+
+## 6. 配置与扩展
+
+- 配置只在 `app/core/config.py::Settings.from_env()` 读取并冻结；完整环境变量表见 [开发规范](../docs/development-guide.md#12-环境变量) 与 [.env.example](.env.example)。核心：`APP_ENV`、`FLASK_RUN_HOST/PORT/DEBUG`、`DB_*`、`TOKEN_SECRET/TOKEN_EXPIRES_IN`、`ADMIN_*`、`TEACHER_AUTH_CODE`、`MAX_CONTENT_LENGTH/MAX_UPLOAD_MB/ALLOWED_UPLOAD_EXTENSIONS/UPLOADS_DIR`。生产强校验 DB 密码非空且非 root、`TOKEN_SECRET` ≥32 字符、管理员/教师认证配置齐全、debug 关闭。
+- 既有模块新增用例：`schemas.py`（DTO）→ `repository.py`（conn SQL）→ `service.py`（规则/事务）→ `router.py`（鉴权/校验/包装）→ 补单元/契约/集成测试与模块 README/接口契约/产品条款。
+- 新增业务模块：建 `app/modules/<name>/`（router/schemas/service/repository/README + 按需 public/models）→ 在 `container.py` 装配并注册蓝图 → 新增 Alembic revision（见 [database/README.md](../database/README.md)）→ 更新 [模块索引](app/modules/README.md)、架构/接口/产品文档与测试。
+- 不预留未使用接口；新外部依赖放 core 或模块适配层，经 Container 注入。
+
+## 7. 测试与质量
+
+```bash
+cd backend
+ruff check app tests manage.py migrations
+black --check app tests manage.py migrations     # 格式化：black app tests manage.py migrations
+mypy app
+python -m pytest                                # 单元/契约/架构（集成自动跳过）
+RUN_DB_TESTS=1 python -m pytest                 # 需 MySQL 与 DB_* 环境，执行迁移+集成
+```
+
+测试文件分工、fixtures、编写约定见 [tests/README.md](tests/README.md) 与 [docs/testing.md](../docs/testing.md)；CI 见 [.github/workflows/ci.yml](../.github/workflows/ci.yml)。
+
+## 8. 已知边界（摘要）
+
+- 令牌角色不回查数据库：角色撤销/降级后旧令牌在过期前仍有效；目标为角色变更即时生效。
+- 周题为全局当前题、教师共享批改池、仅图片作答与手动批改；课程/教学班、教师归属、AI 错题整理等为目标。
+- 公开排行榜响应包含 `teacher_comment`；时间口径混用 Python `datetime.now()` 与 MySQL `NOW()`/`YEARWEEK`。
+- 并发重复提交唯一键冲突可能落 500；分数小数位未校验；上传仅校验扩展名且 `/uploads/*` 公开可读。
+- 尚无 LLM/OCR/RAG/Lean、错题库、知识卡、交互研习、学习档案与课程模型。
+
+完整差距与目标见 [产品设计与业务规则](../product/product-design.md) 第 7 节。
+
+## 9. 相关文档
+
+- [模块索引](app/modules/README.md) · [core 说明](app/core/README.md) · [迁移目录](migrations/README.md) · [测试目录](tests/README.md)
+- [架构设计](../docs/architecture.md) · [接口契约](../docs/api-contract.md) · [开发规范](../docs/development-guide.md) · [测试策略](../docs/testing.md) · [部署与运维](../docs/deployment.md) · [ADR](../docs/adr/README.md)
+- [数据库说明](../database/README.md) · [产品工作区](../product/README.md) · [根 README](../README.md)

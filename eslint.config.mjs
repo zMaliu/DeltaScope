@@ -27,7 +27,7 @@ const nodeTestGlobals = {
 }
 
 export default [
-  { ignores: ["**/node_modules/**", "docx/**", "backend/**"] },
+  { ignores: ["**/node_modules/**", "backend/**", "product/**", "docs/**", "database/**"] },
   js.configs.recommended,
   {
     files: ["frontend/miniprogram/**/*.js"],

@@ -24,6 +24,8 @@ RUN_DB_TESTS=1 python -m pytest --cov=app --cov-report=term-missing
 
 # 前端：13 个 Node 测试
 npm run test:frontend
+# 文档：Markdown 本地链接与表格
+npm run check:docs
 ```
 
 > 本地 Python 3.9 与容器 Python 3.11 均受支持；CI 使用 3.11。当前基线：无数据库时后端 41 passed + 1 integration skipped，启用真实 MySQL 8 后后端 42 passed、`app` 覆盖率约 96%；前端 13 passed。
@@ -31,7 +33,7 @@ npm run test:frontend
 ## 3. CI 流水线（.github/workflows/ci.yml）
 
 - **backend job**：Python 3.11 + MySQL 8.0 service container（healthcheck）→ 安装 `requirements-dev.txt` → `ruff check` → `black --check` → `mypy app` → `pytest --cov=app`（`RUN_DB_TESTS=1`，真实执行迁移与全流程集成）。
-- **frontend job**：Node 22 → `npm ci` → `npm run lint:frontend` → `npm run format:frontend:check` → `npm run test:frontend`。
+- **frontend job**：Node 22 → `npm ci` → `npm run lint:frontend` → `npm run format:frontend:check` → `npm run test:frontend` → `npm run check:docs`。
 - 所有 PR 必须两个 job 全绿；任何 lint 告警视为失败。
 
 ## 4. 编写测试规范

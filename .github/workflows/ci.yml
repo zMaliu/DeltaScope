@@ -78,3 +78,5 @@ jobs:
         run: npm run format:frontend:check
       - name: Node tests
         run: npm run test:frontend
+      - name: Docs links & tables
+        run: npm run check:docs

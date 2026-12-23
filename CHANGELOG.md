@@ -2,6 +2,17 @@
 
 本项目遵循 Keep a Changelog 结构记录面向开发与架构的显著变更。
 
+## [Unreleased] - 2026-12-23
+
+### 产品与文档
+
+- 产品设计与业务规则升级到 v2.0：SuperMath AI 为全局中枢，连接周题精练、智库共研、交互研习，补充验证状态模型、个人学习档案/错题库闭环、目标与 MVP 差距及 20 项待确认问题。
+- 目录规范化：`docs/product-design.md` 迁至 `product/product-design.md`；新增 `product/` 产品设计工作区（README、`modules/` 索引与模板、`reference/` 原始材料）；原 `teamdocx/` 并入 `product/reference/`；`docs/decisions/` 更名为 `docs/adr/`。
+- 新增/重构工作区 README：根 README 按角色与目录导航、后端 README、前端 README、小程序 README、后端模块索引、产品区各 README；扩写 `core` 与六个业务模块 README、工程文档中心、数据库说明；同步更新 CONTRIBUTING、PR 模板与 ESLint 忽略路径。
+- 精简根/后端/前端/小程序 README，统一为“角色入口 + 目录地图 + 必要规则 + 链接”结构；新增 `scripts/check-docs.py`、`npm run check:docs` 并接入 CI 检查本地链接与表格。
+- 原始材料规范化命名：`product/reference/presentation/`（`deltascope-mvp-presentation.pptx/.pptd`）、`recommendation-form.docx`、`yiban-registration-form.docx`，同步更新引用；删除 `backend/uploads/` 中 3 个历史运行上传文件，`.gitignore` 移除失效 `docx/` 规则。
+- 代码清理（无行为变化）：`AssessmentPublicApi` 移除跨模块未使用的 `get_current_question`；`AssessmentService` 复用 `Clock` 类型；移除未使用的 `StudentBasic` DTO；`community` 频道定义收口为单一常量；`app.js` 移除未使用的 `globalData.baseUrl/logoUrl`。
+
 ## [1.0.0] - 2026-12-22
 
 ### 产品能力
