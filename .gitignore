@@ -42,8 +42,7 @@ htmlcov/
 
 # IDE / OS
 .idea/
-.vscode/*
-!.vscode/extensions.json
+.vscode/
 *.swp
 *.swo
 .DS_Store

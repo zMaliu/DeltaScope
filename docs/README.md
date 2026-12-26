@@ -9,7 +9,7 @@
 |---|---|---|---|
 | [产品设计与业务规则](../product/product-design.md)（产品区） | 产品定位、角色权限、三场景规则、验证状态、目标与 MVP 差距、待确认清单 | 产品、设计、前后端、测试、AI 工程 | 产品规则变更时由产品负责人/协作研发更新 |
 | [产品模块详细设计](../product/modules/README.md)（产品区，8 份工作稿） | 各模块定位、场景、页面结构、功能详解（流程+规则）与验收标准 | 产品、设计、前后端、测试 | 模块规则变化或 Qxx 确认后同步 |
-| [开发状态总表（Markdown 镜像）](../product/development-status.md) · [Excel 主表](../product/development-status.xlsx) · [CSV](../product/development-status.csv) | 8 个产品模块 / 144 项功能开发状态、模块统计公式、迭代计划、字典与变更记录；VS Code 直接打开 Markdown/CSV 即可查看 | 产品、研发、测试、运营 | 每轮迭代评审/PR合入/状态变化时；xlsx 更新后运行 `scripts/export-dev-status.py` 刷新镜像 |
+| [开发状态总表（Excel）](../product/development-status.xlsx) | 8 个产品模块 / 144 项功能开发状态、模块统计公式、迭代计划、字典与变更记录；VS Code 通过 Spreadsheet Viewer 插件预览（见 product/README） | 产品、研发、测试、运营 | 每轮迭代评审/PR合入/状态变化时 |
 | [架构设计](architecture.md) | 模块化单体、模块边界、依赖规则、数据所有权、前后端分层、已知边界 | 全体研发 | 架构边界/依赖/技术选型变化时 |
 | [接口契约](api-contract.md) | 认证、响应包、错误码、全部 REST 接口与 DTO 字段 | 前后端研发、测试 | 接口新增/修改时与代码、前端 service 同步 |
 | [SuperMath AI 与三场景联动实现说明](supermath-ai-integration.md) | 已实现的 AI 编排/审计、错题归档、知识卡作者确认、交互研习三阶段、迁移 0004、环境变量与微信开发者工具验证记录 | 全体研发、测试 | 联动接口/流程/范围变化时同步 |
