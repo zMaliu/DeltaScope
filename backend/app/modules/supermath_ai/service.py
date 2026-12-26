@@ -7,6 +7,7 @@ from app.core.config import Settings
 from app.core.database import Database
 from app.core.errors import ApiError
 from app.modules.supermath_ai import repository as repo
+from app.modules.supermath_ai import tasks
 from app.modules.supermath_ai.client import (
     OpenAICompatibleClient,
     ProviderConfig,
@@ -385,16 +386,244 @@ class SuperMathAiService:
         with self._db.connection() as conn:
             return repo.get_latest_ai_task(conn, user_id, scene, task_type, source_type, source_id)
 
-    def overview(self, user_id: int) -> Dict[str, Any]:
-        provider = self.get_provider_status(user_id)
-        with self._db.connection() as conn:
-            snapshot = repo.get_overview(conn, user_id)
-        snapshot["provider"] = {
-            "effective_source": provider["effective_source"],
-            "official_available": provider["official_available"],
-            "official_model": provider["official_model"],
-            "model": provider["model"],
-            "user_configured": provider["user_configured"],
-            "policy": provider["policy"],
+    @staticmethod
+    def _task_view(task: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+        if not task:
+            return None
+        return {
+            "id": int(task["id"]),
+            "provider_source": task.get("provider_source") or "",
+            "model": task.get("model") or "",
+            "verification_status": task.get("verification_status") or "AI_GENERATED",
+            "latency_ms": int(task.get("latency_ms") or 0),
+            "evidence": task.get("evidence") or [],
+            "created_at": task.get("created_at"),
         }
-        return snapshot
+
+    def weekly_hint(
+        self,
+        user_id: int,
+        *,
+        question_id: int,
+        question_title: str,
+        question_content: str,
+        current_step: str,
+        evidence: List[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        system_prompt, user_prompt = tasks.weekly_hint_messages(
+            {"title": question_title, "content": question_content}, current_step
+        )
+        result = self.run_task(
+            user_id,
+            scene="weekly_practice",
+            task_type="hint",
+            source_type="weekly_question",
+            source_id=question_id,
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            expects_json=True,
+            evidence=evidence,
+            request_excerpt=current_step,
+        )
+        normalized = tasks.normalize_weekly_hint(result.get("data") or {}, result.get("content") or "")
+        return {
+            **normalized,
+            "verification_status": "AI_GENERATED",
+            "provider_source": result["provider_source"],
+            "model": result["model"],
+            "task_id": int(result["task_id"]),
+            "evidence": evidence,
+        }
+
+    def get_latest_weekly_review(self, user_id: int, submission_id: int) -> Optional[Dict[str, Any]]:
+        task = self.get_latest_task(user_id, "weekly_practice", "review", "weekly_submission", submission_id)
+        if not task:
+            return None
+        review = tasks.normalize_weekly_review(task.get("output_json") or {}, task.get("output_text") or "")
+        return {"review": review, "task": self._task_view(task)}
+
+    def generate_weekly_review(
+        self,
+        user_id: int,
+        *,
+        submission_id: int,
+        question_title: str,
+        question_content: str,
+        answer_text: str,
+        knowledge_points: List[str],
+        graded: bool,
+        score: Optional[str] = None,
+        max_score: Optional[str] = None,
+        teacher_comment: Optional[str] = None,
+        evidence: Optional[List[Dict[str, Any]]] = None,
+    ) -> Dict[str, Any]:
+        system_prompt, user_prompt = tasks.weekly_review_messages(
+            question_title=question_title,
+            question_content=question_content,
+            answer_text=answer_text,
+            knowledge_points=knowledge_points,
+            graded=graded,
+            score=score,
+            max_score=max_score,
+            teacher_comment=teacher_comment,
+        )
+        result = self.run_task(
+            user_id,
+            scene="weekly_practice",
+            task_type="review",
+            source_type="weekly_submission",
+            source_id=submission_id,
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            expects_json=True,
+            evidence=evidence or [],
+            request_excerpt=answer_text,
+        )
+        review = tasks.normalize_weekly_review(result.get("data") or {}, result.get("content") or "")
+        task_view = {
+            "id": int(result["task_id"]),
+            "provider_source": result["provider_source"],
+            "model": result["model"],
+            "verification_status": "AI_GENERATED",
+            "latency_ms": int(result["latency_ms"]),
+            "evidence": evidence or [],
+            "created_at": None,
+        }
+        return {"review": review, "task": task_view}
+
+    def organize_knowledge_card(
+        self,
+        user_id: int,
+        *,
+        post_id: int,
+        post: Dict[str, Any],
+        replies: List[Dict[str, Any]],
+        knowledge_points: List[str],
+        evidence: List[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        system_prompt, user_prompt = tasks.knowledge_card_messages(
+            post_id=post_id,
+            post_title=str(post.get("title") or ""),
+            post_channel=str(post.get("channel") or ""),
+            post_course=str(post.get("course") or ""),
+            post_content=str(post.get("content") or ""),
+            replies=replies,
+            knowledge_points=knowledge_points,
+        )
+        result = self.run_task(
+            user_id,
+            scene="knowledge_commons",
+            task_type="organize",
+            source_type="forum_post",
+            source_id=post_id,
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            expects_json=True,
+            evidence=evidence,
+            request_excerpt=str(post.get("title") or ""),
+        )
+        normalized = tasks.normalize_knowledge_card(
+            result.get("data") or {},
+            result.get("content") or "",
+            post_title=str(post.get("title") or ""),
+            post_content=str(post.get("content") or ""),
+            post_course=str(post.get("course") or ""),
+        )
+        return {
+            "fields": normalized["fields"],
+            "keywords": normalized["keywords"],
+            "task_id": int(result["task_id"]),
+            "provider_source": result["provider_source"],
+            "model": result["model"],
+            "latency_ms": int(result["latency_ms"]),
+        }
+
+    def run_study_turn(
+        self,
+        user_id: int,
+        *,
+        session_id: int,
+        mode: str,
+        topic: str,
+        course: str,
+        phase: str,
+        attempts: int,
+        allowed_hint: int,
+        solution_allowed: bool,
+        evidence: List[Dict[str, Any]],
+        evidence_text: str,
+        node_name: str = "",
+        node_description: str = "",
+        focus: str = "",
+        target_phase: str = "",
+    ) -> Dict[str, Any]:
+        system_prompt, user_prompt = tasks.study_turn_messages(
+            mode=mode,
+            topic=topic,
+            course=course,
+            phase=phase,
+            attempts=attempts,
+            allowed_hint=allowed_hint,
+            solution_allowed=solution_allowed,
+            evidence_text=evidence_text,
+            node_name=node_name,
+            node_description=node_description,
+            focus=focus,
+            target_phase=target_phase,
+        )
+        task_type = "hint" if mode == "tiered_hint" else "guide"
+        result = self.run_task(
+            user_id,
+            scene="interactive_study",
+            task_type=task_type,
+            source_type="study_session",
+            source_id=session_id,
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            expects_json=True,
+            evidence=evidence,
+            request_excerpt=focus or f"{mode}:{topic}",
+        )
+        normalized = tasks.normalize_study_turn(result.get("data") or {}, result.get("content") or "")
+        return {
+            "result": normalized,
+            "task_id": int(result["task_id"]),
+            "provider_source": result["provider_source"],
+            "model": result["model"],
+            "latency_ms": int(result["latency_ms"]),
+        }
+
+    def summarize_study_session(
+        self,
+        user_id: int,
+        *,
+        session_id: int,
+        topic: str,
+        attempts: int,
+        evidence: List[Dict[str, Any]],
+        evidence_text: str,
+        transcript: str,
+    ) -> Dict[str, Any]:
+        system_prompt, user_prompt = tasks.study_summary_messages(
+            topic=topic, attempts=attempts, evidence_text=evidence_text, transcript=transcript
+        )
+        result = self.run_task(
+            user_id,
+            scene="interactive_study",
+            task_type="summary",
+            source_type="study_session",
+            source_id=session_id,
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            expects_json=True,
+            evidence=evidence,
+            request_excerpt=f"summary:{topic}",
+        )
+        normalized = tasks.normalize_study_summary(result.get("data") or {}, result.get("content") or "")
+        return {
+            "result": normalized,
+            "task_id": int(result["task_id"]),
+            "provider_source": result["provider_source"],
+            "model": result["model"],
+            "latency_ms": int(result["latency_ms"]),
+        }

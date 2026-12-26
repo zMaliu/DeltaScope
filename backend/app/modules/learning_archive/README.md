@@ -17,9 +17,9 @@
 |---|---|
 | `router.py` | 导出 `learning_archive_ranking`（前缀 `/api/learning-archive`：公开排行榜 `/ranking`）与 `learning_archive_student`（前缀 `/api/learning-archive`：学习看板 `/dashboard`，需 student） |
 | `schemas.py` | `DashboardStats`、`DashboardDimension`、`DashboardResponse`、`RankingRow` |
-| `service.py` | `LearningArchiveService(db, weekly_practice, identity_access)`：原有看板/排行 + `save_mistakes`、`list_mistakes`、`retrieve_mistakes`、`correct_mistake`、`list_knowledge_points` |
+| `service.py` | `LearningArchiveService(db, content=None)`：只拥有学习事件与错题库（`save_mistakes`、`list_mistakes`、`retrieve_mistakes`、`correct_mistake`、`get_event_counts`、`get_overview_snapshot`）；知识点解析经 `LearningContentPublicApi`，不再依赖 weekly/identity |
 | `repository.py` | 事件写入/计数；错题写入/聚合更新/确认/按知识点或关键词检索；知识点词表读取 |
-| `public.py` | `LearningArchivePublicApi`：`record_activity`、`save_mistakes`、`list_mistakes`、`retrieve_mistakes`、`correct_mistake`、`list_knowledge_points` |
+| `public.py` | `LearningArchivePublicApi`：`record_activity`、`get_event_counts`、`get_overview_snapshot`、`save_mistakes`、`list_mistakes`、`retrieve_mistakes`、`correct_mistake` |
 
 ## 3. HTTP 接口
 

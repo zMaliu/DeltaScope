@@ -1,23 +1,20 @@
-from datetime import datetime
-from decimal import Decimal
 from typing import Any, Dict, List, Optional
 
 from app.core.database import Database
-from app.modules.identity_access.public import IdentityAccessPublicApi
 from app.modules.learning_archive import repository as repo
-from app.modules.weekly_practice.public import WeeklyPracticePublicApi
+from app.modules.learning_content.public import LearningContentPublicApi
 
 
 class LearningArchiveService:
-    def __init__(
-        self,
-        db: Database,
-        weekly_practice: WeeklyPracticePublicApi,
-        identity_access: IdentityAccessPublicApi,
-    ) -> None:
+    """Owns learning events and the personal mistake bank only.
+
+    Dashboard/ranking read models live in app.read_models; knowledge point vocabulary is
+    resolved through LearningContentPublicApi instead of querying knowledge_nodes here.
+    """
+
+    def __init__(self, db: Database, content: Optional[LearningContentPublicApi] = None) -> None:
         self._db = db
-        self._weekly_practice = weekly_practice
-        self._identity_access = identity_access
+        self._content = content
 
     def record_activity(
         self,
@@ -32,91 +29,53 @@ class LearningArchiveService:
         with self._db.transaction() as own_conn:
             return repo.insert_learning_event(own_conn, user_id, event_type, target_type, target_id)
 
-    def _event_counts(self, user_id: int) -> Dict[str, int]:
+    def get_event_counts(self, user_id: int) -> Dict[str, int]:
         with self._db.connection() as conn:
             return repo.get_learning_event_counts(conn, user_id)
 
-    def get_dashboard(self, user_id: int) -> Dict[str, Any]:
-        counts = self._event_counts(user_id)
-        submission_stats = self._weekly_practice.get_student_submission_stats(user_id)
-        submitted_count = submission_stats["submitted_count"]
-        graded_count = submission_stats["graded_count"]
-        forum_posts = counts.get("forum_post", 0)
-        resource_views = counts.get("resource_view", 0)
-        dimensions = [
+    def get_overview_snapshot(self, user_id: int) -> Dict[str, Any]:
+        with self._db.connection() as conn:
+            mistakes = repo.list_mistakes(conn, user_id, limit=3)
+            stats = repo.get_mistake_overview_stats(conn, user_id)
+        recent = [
             {
-                "label": "每周一题",
-                "value": f"{submitted_count} 次提交",
-                "percent": min(100, submitted_count * 25),
-            },
-            {
-                "label": "批改反馈",
-                "value": f"{graded_count} 次反馈",
-                "percent": min(100, graded_count * 25),
-            },
-            {
-                "label": "论坛活跃",
-                "value": f"{forum_posts} 次发帖",
-                "percent": min(100, forum_posts * 20),
-            },
-            {
-                "label": "资源学习",
-                "value": f"{resource_views} 次浏览",
-                "percent": min(100, resource_views * 15),
-            },
-        ]
-        suggestions: List[str] = [
-            "优先保持每周一题连续提交，形成稳定的学习节奏。",
-            "批改后及时查看评语，把典型错误沉淀到资源库或论坛讨论。",
-            "学情预测将结合每周一题、论坛和资源浏览行为持续完善。",
-        ]
-        return {
-            "dimensions": dimensions,
-            "suggestions": suggestions,
-            "stats": {
-                "submitted": submitted_count,
-                "graded": graded_count,
-                "forum_posts": forum_posts,
-                "resource_views": resource_views,
-            },
-        }
-
-    def get_ranking(self, limit: int = 50) -> List[Dict[str, Any]]:
-        students = self._identity_access.list_student_basics()
-        weekly_rows = self._weekly_practice.get_weekly_graded_summary()
-        totals = self._weekly_practice.get_total_score_map()
-        weekly = {int(row["student_id"]): row for row in weekly_rows}
-
-        entries = []
-        for student in students:
-            user_id = int(student["user_id"])
-            row = weekly.get(user_id)
-            raw_score = Decimal(row["week_score"]) if row and row.get("week_score") is not None else None
-            first_submit = row.get("first_submit_time") if row else None
-            item = {
-                "user_id": user_id,
-                "nickname": student["nickname"],
-                "avatar_url": student.get("avatar_url") or "",
-                "week_score": raw_score if raw_score is not None else Decimal(0),
-                "total_score": totals.get(user_id, Decimal(0)),
-                "question_id": row.get("question_id") if row else None,
-                "teacher_comment": row.get("teacher_comment") if row else None,
+                "id": int(row["id"]),
+                "title": row["title"],
+                "error_tag": row["error_tag"],
+                "error_detail": row.get("error_detail") or "",
+                "knowledge_point": row["knowledge_point"],
+                "knowledge_point_id": row.get("knowledge_point_id"),
+                "occurrence_count": int(row["occurrence_count"]),
+                "confidence": row.get("confidence") or "medium",
+                "confirmation_status": row["confirmation_status"],
+                "source_scene": row.get("source_scene") or "",
+                "updated_at": row["updated_at"],
             }
-            sort_key = (
-                raw_score is None,
-                -(raw_score if raw_score is not None else Decimal(0)),
-                first_submit or datetime.max,
-                user_id,
-            )
-            entries.append((sort_key, item))
-
-        entries.sort(key=lambda entry: entry[0])
-        return [item for _, item in entries[:limit]]
+            for row in mistakes
+        ]
+        return {"mistakes": recent, "stats": stats}
 
     @staticmethod
     def _confidence(value: Any) -> str:
         normalized = str(value or "medium").strip().lower()
         return normalized if normalized in {"low", "medium", "high"} else "medium"
+
+    def _resolve_knowledge_point_ids(self, items: List[Dict[str, Any]], fallback: str) -> List[Optional[int]]:
+        resolved: List[Optional[int]] = []
+        for item in items:
+            if not isinstance(item, dict):
+                resolved.append(None)
+                continue
+            error_tag = " ".join(str(item.get("tag") or "").split())[:128]
+            if not error_tag:
+                resolved.append(None)
+                continue
+            kp_name = " ".join(str(item.get("knowledge_point") or fallback or "待归类").split())[:128]
+            if self._content is None:
+                resolved.append(None)
+            else:
+                resolved.append(self._content.find_knowledge_point_id(kp_name))
+        return resolved
 
     def save_mistakes(
         self,
@@ -132,19 +91,20 @@ class LearningArchiveService:
         student_step: Optional[str] = None,
         items: Optional[List[Dict[str, Any]]] = None,
     ) -> List[Dict[str, Any]]:
+        valid_items = [
+            item
+            for item in (items or [])
+            if isinstance(item, dict) and " ".join(str(item.get("tag") or "").split())[:128]
+        ]
+        kp_ids = self._resolve_knowledge_point_ids(valid_items, knowledge_point_fallback)
         saved_ids: List[int] = []
         with self._db.transaction() as conn:
-            for item in items or []:
-                if not isinstance(item, dict):
-                    continue
+            for item, kp_id in zip(valid_items, kp_ids):
                 error_tag = " ".join(str(item.get("tag") or "").split())[:128]
-                if not error_tag:
-                    continue
                 detail = " ".join(str(item.get("detail") or "").split())[:2000]
                 kp_name = " ".join(
                     str(item.get("knowledge_point") or knowledge_point_fallback or "待归类").split()
                 )[:128]
-                kp_id = repo.find_knowledge_point_by_name(conn, kp_name)
                 confidence = self._confidence(item.get("confidence"))
                 existing = repo.find_existing_mistake(conn, user_id, error_tag, kp_id, kp_name)
                 if existing:
@@ -225,7 +185,3 @@ class LearningArchiveService:
         if not updated:
             raise ValueError("错题记录不存在")
         return updated
-
-    def list_knowledge_points(self) -> List[Dict[str, Any]]:
-        with self._db.connection() as conn:
-            return repo.list_knowledge_points(conn)

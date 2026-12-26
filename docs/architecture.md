@@ -6,6 +6,58 @@
 >
 > **2026-12-23 实现更新**：SuperMath AI 编排/审计与三场景联动、个人错题库、交互研习会话已落地（迁移 0004）。本文较早章节中“interactive_study 501 骨架”“暂无 public.py”等表述为历史基线；当前以 [AI 联动实现说明](supermath-ai-integration.md) 与各模块 README 为准。
 
+## 0. 当前架构基线（2026-12-26 解耦重构后）
+
+> 以下为当前真实实现；第 3.2 节之前的旧版组合/职责描述属于历史基线，不再作为实现依据。
+
+### 0.1 组合根与依赖方向（无环）
+
+`Container(settings)` 是唯一组合根，按依赖方向构造，**所有跨模块依赖经构造函数注入 public Protocol，禁止运行期 setter**：
+
+```text
+core
+identity_access      learning_content      media_upload      supermath_ai
+       ▲                     ▲                                   ▲
+       │                     │                                   │
+       │              learning_archive ◀── weekly_practice ─────┘
+       │                     ▲                    ▲
+       │                     │                    │
+       └──── knowledge_commons ───────────────────┘
+                             ▲
+                       interactive_study
+                             ▲
+                  app.read_models（只读聚合，不拥有表、无 SQL）
+                    ├── LearningInsightsService：dashboard / ranking
+                    └── LearningHubService：/api/supermath-ai/overview
+```
+
+| 模块 | 当前职责与拥有的数据 | 对外公开能力（仅 public.py） |
+|---|---|---|
+| `identity_access` | 账号/角色/资料，`users` | `list_student_basics`、`get_users_basics(user_ids)` |
+| `learning_content` | 资源中心/知识图谱，`learning_resources`、`knowledge_nodes` | `get_knowledge_node`、`list_knowledge_points`、`find_knowledge_point_id` |
+| `learning_archive` | 学习事件 + 个人错题库，`learning_events`、`learning_mistakes` | 事件写入/计数、错题保存/列表/检索/校正、错题总览快照 |
+| `weekly_practice` | 出题/提交/批改/分数投影，`questions`、`submissions`、`student_scores` | 提交统计、周批改汇总、总分、题目读取、周题快照 |
+| `knowledge_commons` | 帖子/回复/知识卡草稿与修订，`forum_posts`、`forum_replies`、`knowledge_cards`、`knowledge_card_revisions` | 已发布知识卡检索与总览 |
+| `supermath_ai` | AI Provider/加密/OpenAI 调用 + **类型化任务契约** + 审计，`user_ai_settings`、`ai_tasks` | `weekly_hint`、`generate_weekly_review`、`get_latest_weekly_review`、`organize_knowledge_card`、`run_study_turn`、`summarize_study_session`、`get_provider_status` |
+| `interactive_study` | 研习会话/步骤/阶段策略，`study_sessions`、`study_steps` | `get_overview_snapshot` |
+| `media_upload` | 上传与文件访问，无表 | 无（仅供路由） |
+
+### 0.2 本次解耦落点
+
+- **无跨模块 SQL**：`supermath_ai` 删除 `get_overview` 跨表查询；总览由 `read_models.learning_hub` 调 `archive/weekly/interactive/knowledge/ai` 的 public 查询组合。`knowledge_commons` 不再 JOIN `users`，作者信息由 `identity_access.public.get_users_basics()` 批量补齐。`learning_archive` 不再查询 `knowledge_nodes`；知识点统一由 `learning_content.public` 提供。
+- **无环依赖**：`weekly_practice → learning_archive` 单向；原 `learning_archive` 中的 dashboard/ranking 读模型迁至 `app.read_models.learning_insights`，只依赖 public API；`configure_ai` 已删除，周题构造注入 `ai/archive/content`。
+- **AI 契约收拢**：提示词模板与模型输出 JSON 归一化集中到 `supermath_ai/tasks.py`；业务模块只传结构化上下文、只接收归一化结果，不再拼 `system_prompt/user_prompt`，也不解析模型 JSON。
+- **交互研习拆分**：`interactive_study/context.py` 负责可追溯证据组装；`policy.py` 负责纯函数阶段/提示等级规则；`service.py` 只做用例编排、状态持久化与响应；Prompt/JSON 协议归还 `supermath_ai`。
+- **自动化守护**：`backend/tests/test_architecture.py` 新增 SQL 表所有权映射、模块 public 依赖图无环、禁止 `configure_*` 运行期注入、read_models 仅读 public 且无 SQL 检查；任何模块越界都会使测试失败。
+
+### 0.3 当前规则
+
+1. 模块源码 SQL 只能引用自有表；需要其他模块数据时，向其 `public.py` 增加最小查询接口。
+2. 只读聚合放 `app/read_models/`，只依赖 public API、不写表、不写 SQL、不被业务模块依赖。
+3. 提示词、输出 JSON 结构、输出清洗属于 `supermath_ai`；业务模块调用类型化任务方法，不直接依赖模型文本格式。
+4. 依赖只经 `Container` 构造函数注入；禁止 `configure_*` 之类的运行期 setter；新依赖必须保持模块依赖图无环。
+5. 模块功能调整不应要求其他模块修改 SQL、Prompt 或内部 DTO；若需要跨界变更，先通过 public Protocol 显式声明。
+
 ## 1. 架构目标与约束
 
 - **规模约束**：首批上线约 100 DAU，单团队约 5 人；不引入微服务、消息队列、分布式缓存或 Kubernetes。
@@ -103,51 +155,71 @@ backend/
 
 ### 3.2 组合根与依赖注入
 
-`Container(settings)` 手工装配全部对象：`Database`、`TokenService`、六个业务模块 service（`identity_access / weekly_practice / knowledge_commons / learning_content / learning_archive / media_upload`）、已实现 AI 驱动入口的 `SuperMathAiService(db, settings)` 与仍为骨架的 `InteractiveStudyService`，并通过 `blueprints()` 为每个 service 构造路由闭包（仅交互研习骨架路由返回 501）。`create_app(settings=None, container=None)` 只负责注册蓝图、请求钩子、错误处理器和健康检查；测试可以传入自定义 `Settings` 与 `Container`，或直接替换容器内 service 方法。不引入 DI 框架。
+`Container(settings)` 是唯一组合根，按**无环依赖方向**构造对象；模块之间只传 `public.py` Protocol，不再有 `configure_ai` 这样的运行期 setter 注入：
+
+```text
+core
+identity_access      learning_content      media_upload      supermath_ai
+       ▲                     ▲                                        ▲
+       │                     │                                        │
+       │              learning_archive ◀── weekly_practice ───────────┘
+       │                     ▲                     ▲
+       │                     │              content/supermath_ai
+       └──── knowledge_commons ───────────────┘
+                             ▲
+                       interactive_study ◀── content / archive / weekly / knowledge / ai
+                             │
+                    app/read_models（只读聚合，不拥有表）
+                      ├── LearningInsightsService：dashboard / ranking
+                      └── LearningHubService：/api/supermath-ai/overview
+```
+
+`app/read_models/` 是应用层只读组合模型：通过各模块 public Protocol 获取数据，不执行 SQL、不写业务表，也不被业务模块反向依赖。`LearningInsightsService` 组合 `identity_access + weekly_practice + learning_archive` 的看板/排行；`LearningHubService` 组合 AI Provider 状态与错题、会话、知识卡、周题快照。`create_app(settings=None, container=None)` 只负责注册蓝图、请求钩子、错误处理器和健康检查；测试可传入自定义 `Settings`/`Container` 或替换容器内 service 方法。不引入 DI 框架。
 
 ## 4. 业务模块与数据所有权
 
 | 模块 | 用例职责 | 拥有的表 | 对外公开能力（`public.py`） | 路由前缀 |
 |---|---|---|---|---|
-| `identity_access` | 注册、登录、角色切换/教师认证、管理员用户搜索与角色授予/撤销、个人资料、bootstrap 管理员 | `users` | `IdentityAccessPublicApi.list_student_basics()` | `/api/identity-access` |
-| `weekly_practice` | 出题、当前题、提交、结果、待批改/详情、批改与重批、分数投影维护 | `questions`、`submissions`、`student_scores` | `WeeklyPracticePublicApi`：学生提交统计、周批改汇总、总分映射 | `/api/weekly-practice/student`、`/api/weekly-practice/teacher` |
-| `knowledge_commons` | 论坛频道、帖子列表/详情/发布；发布时调用 learning_archive 记录活动 | `forum_posts` | 无跨模块读取 | `/api/knowledge-commons` |
-| `learning_content` | 资源中心/详情、知识图谱 | `learning_resources`、`knowledge_nodes` | 无 | `/api/learning-content` |
-| `learning_archive` | 学习事件写入与计数、学情看板、排行榜读模型组合 | `learning_events` | `LearningArchivePublicApi.record_activity(..., conn=None)` | `/api/learning-archive` |
-| `media_upload` | 上传校验/保存、文件访问 | 无（文件系统 `UPLOADS_DIR`） | 无 | `/api/media-upload`、`/uploads/<path>` |
-| `supermath_ai` | **已实现**用户/官方双通道 AI Provider 配置、密钥加密/掩码、连接测试与 OpenAI 兼容 Chat 调用入口；目标：任务路由/OCR/RAG/Lean/逐步骤验证状态/学习记忆回写 | `user_ai_settings` | 暂无（后续按需增加） | `/api/supermath-ai`（`/provider*`、`/chat`） |
-| `interactive_study` | 目标：三阶段交互研习会话/步骤/完成；**当前仅接口骨架（501）** | 目标表未建 | 暂无 | `/api/interactive-study` |
+| `identity_access` | 注册、登录、角色切换/教师认证、管理员用户治理、个人资料 | `users` | `list_student_basics()`、`get_users_basics(user_ids)` | `/api/identity-access` |
+| `weekly_practice` | 出题、提交、批改/重批、分数投影、周题提示与复盘用例 | `questions`、`submissions`、`student_scores` | 提交统计、周批改汇总、总分映射、题目读取、周题快照 | `/api/weekly-practice/student`、`/teacher` |
+| `knowledge_commons` | 论坛帖子/回复、知识卡草稿/修订/确认、作者展示 | `forum_posts`、`forum_replies`、`knowledge_cards`、`knowledge_card_revisions` | 已发布知识卡检索、知识卡总览 | `/api/knowledge-commons` |
+| `learning_content` | 资源中心、知识图谱、知识点主数据 | `learning_resources`、`knowledge_nodes` | 知识节点读取、知识点词表、按名称解析知识点 | `/api/learning-content` |
+| `learning_archive` | 学习事件与个人错题库（只此两类数据） | `learning_events`、`learning_mistakes` | 活动事件写入/计数、错题保存/列表/检索/校正、错题总览快照 | `/api/learning-archive`（错题）+ 读模型路由 |
+| `media_upload` | 上传校验、保存与文件访问 | 无（`UPLOADS_DIR` 文件） | 无 | `/api/media-upload`、`/uploads/*` |
+| `supermath_ai` | 用户/官方 AI Provider、密钥加密/掩码、连接测试、OpenAI 兼容调用、**结构化任务契约**、`ai_tasks` 审计 | `user_ai_settings`、`ai_tasks` | 类型化任务：周题提示/复盘、知识卡整理、研习引导/总结；Provider 状态查询 | `/api/supermath-ai`（`/provider*`、`/chat`；`/overview` 由读模型提供） |
+| `interactive_study` | 三阶段交互研习会话/步骤、阶段与提示策略、证据组装、结束总结 | `study_sessions`、`study_steps` | 最近会话/已完成数量快照 | `/api/interactive-study` |
 
-### 4.1 依赖方向
+### 4.1 依赖方向（无环）
 
 ```text
-                 ┌────────────┐
-                 │   core     │◀──── 所有模块只依赖 core 的机制
-                 └────────────┘
-identity_access ◀── weekly_practice ◀── learning_archive ◀── knowledge_commons
-       ▲                                ▲
-       └────────────────────────────────┘
-
-learning_content：仅依赖 core（无跨模块依赖）
-media_upload：仅依赖 core（Settings/文件系统）
-supermath_ai：内部依赖 core/Database/Settings 与自有 client/crypto/repository（已实现 AI 驱动入口）；目标编排能力经 public Protocol 读取其他模块
-interactive_study：接口骨架，无运行时依赖；目标实现时只通过各模块 public Protocol 协作
+identity_access      learning_content      media_upload      supermath_ai
+                         ▲                                   ▲
+                         │                                   │
+                  learning_archive ◀── weekly_practice ─────┘
+                         ▲                    ▲
+                         │                    │
+                  knowledge_commons ──────────┘（经过 identity_access / learning_content）
+                         ▲
+                  interactive_study（依赖 weekly / archive / content / knowledge / supermath_ai）
+                         ▲
+                  app.read_models（只依赖 public API，不被业务模块依赖）
 ```
 
-- `learning_archive` 通过 `weekly_practice.public.WeeklyPracticePublicApi` 与 `identity_access.public.IdentityAccessPublicApi` **在应用层组合读模型**，不跨模块 JOIN 业务表。
-- `knowledge_commons` 发帖事务内调用 `learning_archive.record_activity(..., conn=conn)`，复用同一连接保持原子性。
-- 依赖必须无环。
+- 业务模块 `weekly_practice / knowledge_commons / interactive_study` 使用 `supermath_ai.public.SuperMathAiPublicApi` 的**类型化任务方法**；提示词模板、JSON 输出解析和归一化集中在 `supermath_ai/tasks.py`，业务模块不拼 LLM Prompt、不解析模型 JSON。
+- `learning_archive` 不再依赖 `weekly_practice`/`identity_access`；学情看板与排行榜移到 `app.read_models.learning_insights`，从源头消除 `weekly_practice ↔ learning_archive` 双向依赖。
+- `supermath_ai.service` 不再提供跨表 `overview()`；`/api/supermath-ai/overview` 由 `app.read_models.learning_hub.LearningHubService` 组合公开查询结果。
+- `knowledge_commons` 的作者昵称通过 `identity_access.public.get_users_basics()` 批量补齐，不再 JOIN `users`；`learning_archive / weekly_practice / knowledge_commons` 的知识点统一从 `learning_content.public` 获取，不再访问 `knowledge_nodes`。
+- `knowledge_commons` 发帖事务内调用 `learning_archive.record_activity(..., conn=conn)`，复用调用方连接保持原子性；跨模块写只通过 public API + 可选 `conn`。
 
-### 4.2 强制依赖规则（由 `backend/tests/test_architecture.py` 检查）
+### 4.2 强制依赖规则（`backend/tests/test_architecture.py` 检查）
 
 1. `core` 不允许导入 `app.modules`。
-2. 模块导入其他模块时，**只能导入 `app.modules.<other>.public`**；禁止导入其他模块的 service/repository/router/schemas/models。
-3. 跨模块同步调用公开 Protocol；不引入事件总线（决策见 ADR-0001）。
-4. 路由只做 HTTP 解析、权限、DTO 响应；禁止 SQL/文件写入业务。
-5. Service 拥有事务边界；Repository 只接收 `conn` 并执行 SQL，不提交事务、不写业务规则。
-6. 一个业务概念只能有一个模块写入；派生分数由 `weekly_practice` 维护在 `student_scores` 投影，身份模块 `users` 不存储 `total_score`。
-7. 新的外部依赖应放在 `core` 能力或对应模块的适配层；不提前预留未使用接口。`supermath_ai` 已实现 AI Provider 配置与 OpenAI 兼容 Chat 入口（用户 API 优先/官方兜底、Key 加密）；`interactive_study` 仍为已评审的目标模块接口骨架：路由经认证/校验后返回 501，不伪造业务结果。
-8. 后端模块名 = 产品模块 slug 的 snake_case；API 前缀 `/api/<产品模块 slug>`；前端 `services/<产品模块 slug>.js` 一一对应。
+2. 模块导入其他模块时只能导入 `app.modules.<other>.public`；禁止导入其他模块的 service/repository/router/schemas/models。
+3. **SQL 表所有权**：模块源码中的 SQL 只能引用 `OWNED_TABLES` 规定的自有表；发现跨模块表名即测试失败。
+4. **依赖图无环**：跨模块 public 导入图必须为 DAG；禁止 `configure_*` 这类运行期依赖 setter，所有依赖经构造函数在 `Container` 注入。
+5. `app/read_models` 只允许导入模块 `.public` 且禁止包含 SQL；业务模块不得反向导入 read_models。
+6. 路由只做 HTTP 解析、权限、DTO 响应；Service 拥有事务边界；Repository 只接收 `conn` 并执行参数化 SQL。
+7. 新外部依赖放 `core` 或对应模块适配器；模块职责变化不得迫使其他模块改 SQL、Prompt 或内部数据结构。
 
 ## 5. 请求处理流程
 

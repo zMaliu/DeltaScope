@@ -7,6 +7,7 @@ import pytest
 from app.core.config import Settings
 from app.core.errors import ApiError
 from app.modules.supermath_ai import repository as ai_repo
+from app.modules.supermath_ai import tasks
 from app.modules.supermath_ai.service import SuperMathAiService, parse_json_object
 from app.modules.weekly_practice import repository as weekly_repo
 from app.modules.weekly_practice.service import WeeklyPracticeService
@@ -39,8 +40,13 @@ class FakeAi:
         self.review_data = {
             "summary": "整体思路正确，但漏乘了因子 r。",
             "steps": [
-                {"step": "写出极坐标换元", "assessment": "correct", "comment": "换元正确。"},
-                {"step": "面积元素写成 dr dθ", "assessment": "wrong", "comment": "应为 r dr dθ。"},
+                {"index": "1", "step": "写出极坐标换元", "assessment": "correct", "comment": "换元正确。"},
+                {
+                    "index": "2",
+                    "step": "面积元素写成 dr dθ",
+                    "assessment": "wrong",
+                    "comment": "应为 r dr dθ。",
+                },
             ],
             "mistakes": [
                 {
@@ -51,32 +57,39 @@ class FakeAi:
                 }
             ],
             "next_step": "在交互研习中复练面积元素。",
+            "raw_fallback": "",
         }
 
-    def run_task(self, user_id, **kwargs):
-        self.calls.append((user_id, kwargs))
-        data = (
-            self.review_data
-            if kwargs["task_type"] == "review"
-            else {
-                "title": "再看面积元素",
-                "hint": "先想想极坐标小块为什么随 r 变宽。",
-                "next_question": "雅可比行列式的绝对值是多少？",
-            }
-        )
+    def weekly_hint(self, user_id, **kwargs):
+        self.calls.append((user_id, "weekly_hint", kwargs))
         return {
-            "ok": True,
-            "data": data,
-            "content": "raw",
+            "title": "再看面积元素",
+            "hint": "先想想极坐标小块为什么随 r 变宽。",
+            "next_question": "雅可比行列式的绝对值是多少？",
+            "verification_status": "AI_GENERATED",
             "provider_source": "official",
             "model": "deepseek-chat",
             "latency_ms": 25,
-            "task_id": 501 if kwargs["task_type"] == "review" else 500,
-            "verification_status": "AI_GENERATED",
-            "evidence": kwargs.get("evidence") or [],
+            "task_id": 500,
+            "evidence": kwargs["evidence"],
         }
 
-    def get_latest_task(self, *args):
+    def generate_weekly_review(self, user_id, **kwargs):
+        self.calls.append((user_id, "generate_weekly_review", kwargs))
+        return {
+            "review": self.review_data,
+            "task": {
+                "id": 501,
+                "provider_source": "official",
+                "model": "deepseek-chat",
+                "verification_status": "AI_GENERATED",
+                "latency_ms": 25,
+                "evidence": kwargs["evidence"],
+                "created_at": None,
+            },
+        }
+
+    def get_latest_weekly_review(self, user_id, submission_id):
         return self.latest
 
 
@@ -115,6 +128,11 @@ class FakeArchive:
     def list_mistakes(self, user_id, knowledge_point_id=None, limit=50):
         return list(self.rows)
 
+    def list_knowledge_points(self):
+        return [{"id": 3, "name": "积分领地"}]
+
+
+class FakeContent:
     def list_knowledge_points(self):
         return [{"id": 3, "name": "积分领地"}]
 
@@ -208,11 +226,15 @@ def test_weekly_hint_is_limited_to_active_question_and_never_promises_final_answ
         and result["verification_status"] == "AI_GENERATED"
     )
     assert result["hint"] and result["next_question"]
-    user_id, kwargs = ai.calls[0]
-    assert user_id == 7 and kwargs["scene"] == "weekly_practice" and kwargs["task_type"] == "hint"
-    assert kwargs["source_type"] == "weekly_question" and kwargs["source_id"] == 5
-    assert "严禁直接给出最终答案" in kwargs["system_prompt"]
-    assert "当前题目" not in kwargs["user_prompt"] and "极坐标换元" in kwargs["user_prompt"]
+    user_id, method, kwargs = ai.calls[0]
+    assert user_id == 7 and method == "weekly_hint"
+    assert kwargs["question_id"] == 5 and kwargs["question_title"] == "极坐标换元"
+    assert "单位圆盘" in kwargs["question_content"] and "r cosθ" in kwargs["current_step"]
+    system_prompt, user_prompt = tasks.weekly_hint_messages(
+        {"title": kwargs["question_title"], "content": kwargs["question_content"]}, kwargs["current_step"]
+    )
+    assert "严禁直接给出最终答案" in system_prompt
+    assert "当前题目" not in user_prompt and "极坐标换元" in user_prompt
     question["deadline"] = now - timedelta(seconds=1)
     with pytest.raises(ValueError, match="已超过截止时间"):
         service.request_hint(7, {"question_id": 5})
@@ -236,7 +258,7 @@ def test_weekly_review_requires_typed_steps_and_archives_ai_mistakes(monkeypatch
     monkeypatch.setattr(weekly_repo, "get_student_submission_with_question", lambda conn, sid, uid: dict(row))
     ai = FakeAi()
     archive = FakeArchive()
-    service = WeeklyPracticeService(FakeDb(), ai=ai, archive=archive)
+    service = WeeklyPracticeService(FakeDb(), ai=ai, archive=archive, content=FakeContent())
     result = service.generate_submission_review(7, 81)
     assert result["submission_id"] == 81 and result["task"]["id"] == 501
     assert result["review"]["steps"][1]["assessment"] == "wrong"
@@ -251,11 +273,21 @@ def test_weekly_review_requires_typed_steps_and_archives_ai_mistakes(monkeypatch
     )
     assert saved["source_id"] == 81 and saved["ai_task_id"] == 501
     assert saved["items"][0]["confidence"] == "high"
-    kwargs = ai.calls[0][1]
-    assert kwargs["task_type"] == "review" and "教师尚未批改" in kwargs["user_prompt"]
-    assert (
-        "当前未接入 OCR" not in kwargs["user_prompt"] and "可选知识点词表：积分领地" in kwargs["user_prompt"]
+    _user_id, method, kwargs = ai.calls[0]
+    assert method == "generate_weekly_review" and kwargs["submission_id"] == 81
+    assert kwargs["graded"] is False and kwargs["knowledge_points"] == ["积分领地"]
+    _system, user_prompt = tasks.weekly_review_messages(
+        question_title=kwargs["question_title"],
+        question_content=kwargs["question_content"],
+        answer_text=kwargs["answer_text"],
+        knowledge_points=kwargs["knowledge_points"],
+        graded=kwargs["graded"],
+        score=kwargs["score"],
+        max_score=kwargs["max_score"],
+        teacher_comment=kwargs["teacher_comment"],
     )
+    assert "教师尚未批改" in user_prompt
+    assert "当前未接入 OCR" not in user_prompt and "可选知识点词表：积分领地" in user_prompt
     row["answer_text"] = ""
     with pytest.raises(ValueError, match="未接入 OCR"):
         service.generate_submission_review(7, 81)

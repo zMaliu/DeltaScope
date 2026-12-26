@@ -3,6 +3,7 @@ from datetime import datetime
 from decimal import Decimal
 
 from app.modules.learning_archive.service import LearningArchiveService
+from app.read_models.learning_insights import LearningInsightsService
 
 
 class FakeDb:
@@ -39,6 +40,14 @@ class FakeIdentity:
         return self.students
 
 
+class FakeArchive:
+    def __init__(self, counts=None):
+        self.counts = counts or {}
+
+    def get_event_counts(self, user_id):
+        return self.counts
+
+
 def test_ranking_composes_identity_and_assessment_in_stable_order():
     students = [
         {"user_id": 1, "nickname": "甲", "avatar_url": ""},
@@ -61,8 +70,8 @@ def test_ranking_composes_identity_and_assessment_in_stable_order():
             "teacher_comment": "ok",
         },
     ]
-    service = LearningArchiveService(
-        FakeDb(), FakeAssessment(weekly, {2: Decimal("18.00")}), FakeIdentity(students)
+    service = LearningInsightsService(
+        FakeArchive(), FakeAssessment(weekly, {2: Decimal("18.00")}), FakeIdentity(students)
     )
     rows = service.get_ranking(10)
     assert [row["user_id"] for row in rows] == [1, 2, 3]
@@ -73,16 +82,11 @@ def test_ranking_composes_identity_and_assessment_in_stable_order():
     assert [row["user_id"] for row in service.get_ranking(2)] == [1, 2]
 
 
-def test_dashboard_returns_structured_stats_and_keeps_dimension_copy(monkeypatch):
-    from app.modules.learning_archive import repository as insight_repo
-
-    monkeypatch.setattr(
-        insight_repo,
-        "get_learning_event_counts",
-        lambda conn, user_id: {"forum_post": 2, "resource_view": 1},
-    )
+def test_dashboard_returns_structured_stats_and_keeps_dimension_copy():
     assessment = FakeAssessment(stats={"submitted_count": 3, "graded_count": 2})
-    service = LearningArchiveService(FakeDb(), assessment, FakeIdentity([]))
+    service = LearningInsightsService(
+        FakeArchive({"forum_post": 2, "resource_view": 1}), assessment, FakeIdentity([])
+    )
     data = service.get_dashboard(9)
     assert data["stats"] == {"submitted": 3, "graded": 2, "forum_posts": 2, "resource_views": 1}
     assert data["dimensions"][0] == {"label": "每周一题", "value": "3 次提交", "percent": 75}
@@ -102,7 +106,7 @@ def test_record_activity_uses_caller_transaction_when_connection_is_supplied(mon
         )
         or 88,
     )
-    service = LearningArchiveService(FakeDb(), FakeAssessment(), FakeIdentity([]))
+    service = LearningArchiveService(FakeDb())
     conn = object()
     assert service.record_activity(5, "forum_post", "forum_post", 6, conn=conn) == 88
     assert seen == [(conn, 5, "forum_post", "forum_post", 6)]

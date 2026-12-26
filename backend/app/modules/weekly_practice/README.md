@@ -19,7 +19,7 @@
 | `router.py` | 导出两个蓝图：`weekly_practice_student`（前缀 `/api/weekly-practice/student`）与 `weekly_practice_teacher`（前缀 `/api/weekly-practice/teacher`） |
 | `schemas.py` | 请求：`QuestionCreateRequest`、`AnswerSubmitRequest`、`GradeSubmitRequest`；响应：`QuestionResponse`、`SubmissionResponse`、`QuestionCreatedResponse`、`SubmissionCreatedResponse`、`GradeResultResponse` |
 | `models.py` | 插入用 dataclass：`QuestionModel`、`SubmissionModel` |
-| `service.py` | `WeeklyPracticeService(db, now=system_clock, ai=None, archive=None)`：原有批改流程 + `configure_ai(ai, archive)`、`request_hint`、`get_submission_review`、`generate_submission_review`；AI 失败不影响发布/提交/批改 |
+| `service.py` | `WeeklyPracticeService(db, now=system_clock, ai=None, archive=None, content=None)`：批改流程 + 构造注入的类型化 AI 提示/复盘；不拼 Prompt、不解析模型输出；AI 失败不影响发布/提交/批改 |
 | `repository.py` | 参数化 SQL、`image_urls`/`answer_image_urls` JSON 编解码、汇总与总分查询 |
 | `public.py` | `WeeklyPracticePublicApi` Protocol：`get_student_submission_stats`、`get_weekly_graded_summary`、`get_total_score_map`（跨模块读模型最小接口；`get_current_question` 、`publish_weekly_question` 等仅由路由/内部调用，不进入公开 Protocol） |
 

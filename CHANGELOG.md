@@ -20,6 +20,14 @@
 
 ## [Unreleased] - 2026-12-23
 
+### 架构重构（2026-12-26）
+
+- **无环依赖与构造注入**：删除 `WeeklyPracticeService.configure_ai` 运行期 setter；`weekly_practice → learning_archive` 单向；`learning_archive` 的 dashboard/ranking 与 `supermath_ai` 的 overview 迁至 `app/read_models/`（`LearningInsightsService`、`LearningHubService`），只组合 public API、不写 SQL。
+- **数据所有权归位**：`supermath_ai/repository.py` 删除跨表 `get_overview`；`knowledge_commons` 不再 JOIN `users`（新增 `identity_access.get_users_basics` 批量目录）；`knowledge_nodes` 仅由 `learning_content` 访问（新增 `list_knowledge_points`、`find_knowledge_point_id`）；`learning_archive` 只拥有 `learning_events/learning_mistakes`，错题知识点经 `LearningContentPublicApi` 解析。
+- **AI 契约收拢**：新增 `supermath_ai/tasks.py` 集中管理周题提示/复盘、知识卡整理、交互研习开场/评估/分级提示/阶段切换/总结的 Prompt 模板、JSON 解析与归一化；`SuperMathAiPublicApi` 改为类型化任务方法，`weekly_practice/knowledge_commons/interactive_study` 不再拼模型 Prompt 或解析模型 JSON。
+- **交互研习拆分**：`interactive_study/context.py`（public API 证据组装）与 `policy.py`（纯阶段/提示等级/错题字段规则）拆出；`service.py` 只保留用例编排、状态与持久化。
+- **架构守护**：`backend/tests/test_architecture.py` 新增 SQL 表所有权检查、模块 public 依赖图无环、禁止 `configure_*` setter、read_models 仅用 public 且无 SQL；新增 `test_typed_ai_and_hub.py`。后端 68 passed / 2 skipped，前端 13 passed。
+
 ### 文档工具
 
 - 精简开发状态台账：移除临时 Markdown/CSV 镜像、导出脚本与推荐的扩展清单文件，仓库只保留唯一主表 `product/development-status.xlsx`；保留 xlsx 兼容性修复（仅表格级筛选器、`fullCalcOnLoad=1`、ZIP/XML/公式校验正常）。VS Code 查看统一通过已安装的 Spreadsheet Viewer（`GrapeCity.gc-excelviewer`）插件预览，不再维护重复副本。

@@ -56,3 +56,19 @@ def get_knowledge_node(conn: Any, knowledge_point_id: int) -> Optional[Dict[str,
     with conn.cursor() as cursor:
         cursor.execute(sql, (knowledge_point_id,))
         return cursor.fetchone()
+
+
+def find_knowledge_point_id(conn: Any, name: str) -> Optional[int]:
+    cleaned = (name or "").strip()
+    if not cleaned:
+        return None
+    sql = """
+    SELECT id FROM knowledge_nodes
+    WHERE name = %s OR %s LIKE CONCAT('%%', name, '%%')
+    ORDER BY (name = %s) DESC, CHAR_LENGTH(name) DESC, id ASC
+    LIMIT 1
+    """
+    with conn.cursor() as cursor:
+        cursor.execute(sql, (cleaned, cleaned, cleaned))
+        row = cursor.fetchone()
+        return int(row["id"]) if row else None

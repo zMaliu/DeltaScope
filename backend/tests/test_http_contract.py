@@ -89,7 +89,7 @@ def test_student_learning_module_routes_return_data_envelopes(container, client,
         container.learning_content, "fetch_knowledge_graph", lambda course: {"nodes": [], "rules": []}
     )
     monkeypatch.setattr(
-        container.learning_archive,
+        container.learning_insights,
         "get_dashboard",
         lambda user_id: {
             "dimensions": [],
@@ -410,7 +410,7 @@ def test_interactive_study_routes_validate_and_return_contract(container, client
 def test_supermath_ai_overview_route_is_authenticated(container, client, token_service, monkeypatch):
     assert client.get("/api/supermath-ai/overview").status_code == 401
     monkeypatch.setattr(
-        container.supermath_ai,
+        container.learning_hub,
         "overview",
         lambda user_id: {
             "provider": {"effective_source": "official"},

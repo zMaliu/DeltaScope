@@ -11,22 +11,25 @@ from app.modules.learning_archive.schemas import (
     RankingRow,
 )
 from app.modules.learning_archive.service import LearningArchiveService
+from app.read_models.learning_insights import LearningInsightsService
 
 
-def create_blueprints(service: LearningArchiveService) -> Tuple[Blueprint, Blueprint]:
+def create_blueprints(
+    service: LearningArchiveService, insights: LearningInsightsService
+) -> Tuple[Blueprint, Blueprint]:
     ranking_bp = Blueprint("learning_archive_ranking", __name__, url_prefix="/api/learning-archive")
     student_bp = Blueprint("learning_archive_student", __name__, url_prefix="/api/learning-archive")
 
     @ranking_bp.get("/ranking")
     def ranking() -> Any:
         limit = max(1, min(int(request.args.get("limit", "50")), 100))
-        rows = service.get_ranking(limit)
+        rows = insights.get_ranking(limit)
         return ok([RankingRow(**row).dict() for row in rows])
 
     @student_bp.get("/dashboard")
     @auth_required(role="student")
     def learning_dashboard() -> Any:
-        data = service.get_dashboard(g.user_id)
+        data = insights.get_dashboard(g.user_id)
         return ok(DashboardResponse(**data).dict())
 
     @student_bp.get("/mistakes")

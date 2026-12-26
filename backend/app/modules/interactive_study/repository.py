@@ -152,6 +152,16 @@ def max_hint_level(conn: Any, session_id: int) -> int:
         return int(row["level"] or 0)
 
 
+def count_completed_sessions(conn: Any, user_id: int) -> int:
+    with conn.cursor() as cursor:
+        cursor.execute(
+            "SELECT COUNT(*) AS completed FROM study_sessions WHERE user_id = %s AND status = 'completed'",
+            (user_id,),
+        )
+        row = cursor.fetchone() or {}
+    return int(row.get("completed") or 0)
+
+
 def get_last_student_content(conn: Any, session_id: int) -> str:
     with conn.cursor() as cursor:
         cursor.execute(

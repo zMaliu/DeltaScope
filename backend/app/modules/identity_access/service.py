@@ -189,3 +189,8 @@ class IdentityAccessService:
     def list_student_basics(self) -> List[Dict[str, Any]]:
         with self._db.connection() as conn:
             return repo.list_students_basic(conn)
+
+    def get_users_basics(self, user_ids: List[int]) -> Dict[int, Dict[str, Any]]:
+        with self._db.connection() as conn:
+            rows = repo.get_users_basics(conn, user_ids)
+        return {int(row["id"]): row for row in rows}

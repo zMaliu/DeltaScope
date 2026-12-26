@@ -3,14 +3,13 @@ from typing import Any, Dict, List, Optional, cast
 
 
 def _post_columns() -> str:
-    return """p.id, p.author_id, COALESCE(u.nickname, '') AS author_name, p.channel, p.course,
+    return """p.id, p.author_id, p.channel, p.course,
               p.title, p.content, p.reply_count, p.created_at"""
 
 
 def list_forum_posts(conn: Any, channel: str = "", limit: int = 20) -> List[Dict[str, Any]]:
     sql = f"""
     SELECT {_post_columns()} FROM forum_posts p
-    LEFT JOIN users u ON u.id = p.author_id
     WHERE p.status = 'published'
     """
     params: List[Any] = []
@@ -28,7 +27,6 @@ def list_forum_posts(conn: Any, channel: str = "", limit: int = 20) -> List[Dict
 def get_forum_post(conn: Any, post_id: int) -> Optional[Dict[str, Any]]:
     sql = f"""
     SELECT {_post_columns()} FROM forum_posts p
-    LEFT JOIN users u ON u.id = p.author_id
     WHERE p.id = %s AND p.status = 'published'
     """
     with conn.cursor() as cursor:
@@ -72,8 +70,8 @@ def create_reply(conn: Any, post_id: int, author_id: int, content: str) -> int:
 
 def list_replies(conn: Any, post_id: int) -> List[Dict[str, Any]]:
     sql = """
-    SELECT r.id, r.author_id, COALESCE(u.nickname, '') AS author_name, r.content, r.created_at
-    FROM forum_replies r LEFT JOIN users u ON u.id = r.author_id
+    SELECT r.id, r.author_id, r.content, r.created_at
+    FROM forum_replies r
     WHERE r.post_id = %s AND r.status = 'published'
     ORDER BY r.created_at ASC, r.id ASC
     """
@@ -83,7 +81,7 @@ def list_replies(conn: Any, post_id: int) -> List[Dict[str, Any]]:
 
 
 def _card_columns() -> str:
-    return """c.id, c.author_id, COALESCE(u.nickname, '') AS author_name, c.source_post_id, c.title,
+    return """c.id, c.author_id, c.source_post_id, c.title,
               c.summary, c.content, c.course, c.knowledge_point, c.tags, c.related_post_ids,
               c.source_refs, c.status, c.version, c.verification_status, c.ai_task_id,
               c.created_at, c.updated_at, c.confirmed_at"""
@@ -107,7 +105,7 @@ def _decode_card(row: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
 def get_card(conn: Any, card_id: int) -> Optional[Dict[str, Any]]:
     sql = f"""
     SELECT {_card_columns()} FROM knowledge_cards c
-    LEFT JOIN users u ON u.id = c.author_id WHERE c.id = %s LIMIT 1
+    WHERE c.id = %s LIMIT 1
     """
     with conn.cursor() as cursor:
         cursor.execute(sql, (card_id,))
@@ -117,7 +115,7 @@ def get_card(conn: Any, card_id: int) -> Optional[Dict[str, Any]]:
 def get_card_by_source(conn: Any, post_id: int) -> Optional[Dict[str, Any]]:
     sql = f"""
     SELECT {_card_columns()} FROM knowledge_cards c
-    LEFT JOIN users u ON u.id = c.author_id WHERE c.source_post_id = %s LIMIT 1
+    WHERE c.source_post_id = %s LIMIT 1
     """
     with conn.cursor() as cursor:
         cursor.execute(sql, (post_id,))
@@ -127,7 +125,7 @@ def get_card_by_source(conn: Any, post_id: int) -> Optional[Dict[str, Any]]:
 def list_public_cards(
     conn: Any, keyword: str = "", course: str = "", limit: int = 30
 ) -> List[Dict[str, Any]]:
-    sql = f"SELECT {_card_columns()} FROM knowledge_cards c LEFT JOIN users u ON u.id = c.author_id WHERE c.status = 'published'"
+    sql = f"SELECT {_card_columns()} FROM knowledge_cards c WHERE c.status = 'published'"
     params: List[Any] = []
     if course:
         sql += " AND c.course = %s"
@@ -145,7 +143,7 @@ def list_public_cards(
 
 def list_my_cards(conn: Any, author_id: int) -> List[Dict[str, Any]]:
     sql = f"""
-    SELECT {_card_columns()} FROM knowledge_cards c LEFT JOIN users u ON u.id = c.author_id
+    SELECT {_card_columns()} FROM knowledge_cards c
     WHERE c.author_id = %s ORDER BY c.updated_at DESC, c.id DESC
     """
     with conn.cursor() as cursor:
@@ -322,3 +320,10 @@ def search_published_cards(conn: Any, query: str = "", limit: int = 3) -> List[D
     with conn.cursor() as cursor:
         cursor.execute(sql, tuple(params))
         return list(cursor.fetchall())
+
+
+def count_published_cards(conn: Any) -> int:
+    with conn.cursor() as cursor:
+        cursor.execute("SELECT COUNT(*) AS total FROM knowledge_cards WHERE status = 'published'")
+        row = cursor.fetchone() or {}
+    return int(row.get("total") or 0)

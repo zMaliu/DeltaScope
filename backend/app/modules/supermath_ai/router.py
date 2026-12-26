@@ -13,9 +13,10 @@ from app.modules.supermath_ai.schemas import (
     AiProviderUpdateRequest,
 )
 from app.modules.supermath_ai.service import SuperMathAiService
+from app.read_models.learning_hub import LearningHubService
 
 
-def create_blueprint(service: SuperMathAiService) -> Blueprint:
+def create_blueprint(service: SuperMathAiService, hub: LearningHubService) -> Blueprint:
     bp = Blueprint("supermath_ai", __name__, url_prefix="/api/supermath-ai")
 
     @bp.get("/provider")
@@ -53,6 +54,6 @@ def create_blueprint(service: SuperMathAiService) -> Blueprint:
     @bp.get("/overview")
     @auth_required()
     def overview() -> Any:
-        return ok(AiOverviewResponse(**service.overview(g.user_id)).dict())
+        return ok(AiOverviewResponse(**hub.overview(g.user_id)).dict())
 
     return bp

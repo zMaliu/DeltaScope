@@ -11,6 +11,10 @@ class LearningArchivePublicApi(Protocol):
         conn: Optional[Any] = None,
     ) -> int: ...
 
+    def get_event_counts(self, user_id: int) -> Dict[str, int]: ...
+
+    def get_overview_snapshot(self, user_id: int) -> Dict[str, Any]: ...
+
     def save_mistakes(
         self,
         user_id: int,
@@ -43,5 +47,3 @@ class LearningArchivePublicApi(Protocol):
         error_tag: Optional[str] = None,
         error_detail: Optional[str] = None,
     ) -> Dict[str, Any]: ...
-
-    def list_knowledge_points(self) -> List[Dict[str, Any]]: ...

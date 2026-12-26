@@ -1,5 +1,9 @@
-from typing import Any, Dict, Optional, Protocol
+from typing import Any, Dict, List, Optional, Protocol
 
 
 class LearningContentPublicApi(Protocol):
     def get_knowledge_node(self, knowledge_point_id: int) -> Optional[Dict[str, Any]]: ...
+
+    def list_knowledge_points(self) -> List[Dict[str, Any]]: ...
+
+    def find_knowledge_point_id(self, name: str) -> Optional[int]: ...

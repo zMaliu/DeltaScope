@@ -21,6 +21,8 @@ from app.modules.supermath_ai.router import create_blueprint as create_supermath
 from app.modules.supermath_ai.service import SuperMathAiService
 from app.modules.weekly_practice.router import create_blueprints as create_weekly_practice_blueprints
 from app.modules.weekly_practice.service import WeeklyPracticeService
+from app.read_models.learning_hub import LearningHubService
+from app.read_models.learning_insights import LearningInsightsService
 
 
 class Container:
@@ -31,17 +33,26 @@ class Container:
         self.db = Database(settings.db_config)
         self.token_service = TokenService.from_settings(settings)
 
-        # 模块按组合根接线；周题与学习档案共享 AI 记忆，但不反向依赖 AI 实现细节。
+        # 组合根按无环依赖方向装配：基础模块 → 业务模块 → 只读聚合模型，模块间只依赖 public 协议。
         self.identity_access = IdentityAccessService(self.db, self.token_service, settings)
-        self.weekly_practice = WeeklyPracticeService(self.db)
-        self.learning_archive = LearningArchiveService(self.db, self.weekly_practice, self.identity_access)
         self.learning_content = LearningContentService(self.db)
+        self.learning_archive = LearningArchiveService(self.db, self.learning_content)
+        self.supermath_ai = SuperMathAiService(self.db, settings)
+        self.weekly_practice = WeeklyPracticeService(
+            self.db,
+            ai=self.supermath_ai,
+            archive=self.learning_archive,
+            content=self.learning_content,
+        )
+        self.knowledge_commons = KnowledgeCommonsService(
+            self.db,
+            self.identity_access,
+            self.learning_content,
+            self.learning_archive,
+            self.supermath_ai,
+        )
         self.media_upload = MediaUploadService(settings)
 
-        # SuperMath AI：用户/官方双通道 Provider、结构化任务编排与审计。
-        self.supermath_ai = SuperMathAiService(self.db, settings)
-        self.weekly_practice.configure_ai(self.supermath_ai, self.learning_archive)
-        self.knowledge_commons = KnowledgeCommonsService(self.db, self.learning_archive, self.supermath_ai)
         # 交互研习：三阶段引导，读取本人错题库与已发布知识卡。
         self.interactive_study = InteractiveStudyService(
             self.db,
@@ -51,12 +62,25 @@ class Container:
             self.weekly_practice,
             self.knowledge_commons,
         )
+        # 只读聚合模型：仅通过 public API 组合，不拥有业务表。
+        self.learning_insights = LearningInsightsService(
+            self.learning_archive, self.weekly_practice, self.identity_access
+        )
+        self.learning_hub = LearningHubService(
+            self.supermath_ai,
+            self.learning_archive,
+            self.weekly_practice,
+            self.interactive_study,
+            self.knowledge_commons,
+        )
 
     def blueprints(self) -> List[Blueprint]:
         weekly_practice_student, weekly_practice_teacher = create_weekly_practice_blueprints(
             self.weekly_practice
         )
-        archive_ranking, archive_student = create_learning_archive_blueprints(self.learning_archive)
+        archive_ranking, archive_student = create_learning_archive_blueprints(
+            self.learning_archive, self.learning_insights
+        )
         media_upload_api, media_upload_files = create_media_upload_blueprints(self.media_upload)
         return [
             create_identity_access_blueprint(self.identity_access),
@@ -68,6 +92,6 @@ class Container:
             archive_student,
             media_upload_api,
             media_upload_files,
-            create_supermath_ai_blueprint(self.supermath_ai),
+            create_supermath_ai_blueprint(self.supermath_ai, self.learning_hub),
             create_interactive_study_blueprint(self.interactive_study),
         ]

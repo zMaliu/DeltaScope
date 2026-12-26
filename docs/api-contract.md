@@ -171,7 +171,7 @@
 |---|---|---|---|
 | GET | `/api/supermath-ai/overview` | 任意登录用户 | `{provider, weekly:{question,submission}, mistakes[3], sessions[3], cards[3], stats:{mistakes_total,mistakes_pending,repeated_mistakes,sessions_completed,cards_published}}` |
 
-- `SuperMathAiService.run_task` 供周题/知识卡/交互研习调用：按系统提示词调用当前驱动，解析单个 JSON 对象（支持一个 Markdown 代码围栏），返回 `{ok,data,content,provider_source,model,latency_ms,task_id,verification_status:"AI_GENERATED",evidence}`。
+- `SuperMathAiPublicApi` 向场景提供类型化任务方法（周题提示/复盘、知识卡整理、研习引导/总结）；Prompt 模板、JSON 解析与归一化封装在 `supermath_ai/tasks.py`，业务模块不直接拼 Prompt 或解析模型输出。`/api/supermath-ai/overview` 由 `app.read_models.LearningHubService` 组合各模块 public 查询生成。
 - 任务成功与失败均写 `ai_tasks`（场景、任务类型、来源、Provider/模型、请求摘要、输出、解析 JSON、证据、错误、耗时）；JSON 格式异常映射 502 并记录失败审计。
 - `AI_TRUSTED_HOSTS` 为管理员显式信任的主机名列表，仅对这些主机名豁免 fake-IP 网段拦截；其他主机仍执行公网 IP 校验。真实 Key 仅放本地 `backend/.env`（已忽略）。
 - OCR/多模态、向量 RAG、Lean 与质量评测未实现；知识卡作者确认使用 `AUTHOR_CONFIRMED`，仅代表内容责任确认。

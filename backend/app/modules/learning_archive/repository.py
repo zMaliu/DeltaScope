@@ -30,22 +30,6 @@ def get_learning_event_counts(conn: Any, user_id: int) -> Dict[str, int]:
     return {row["event_type"]: int(row["count"]) for row in rows}
 
 
-def find_knowledge_point_by_name(conn: Any, name: str) -> Optional[int]:
-    cleaned = (name or "").strip()
-    if not cleaned:
-        return None
-    sql = """
-    SELECT id FROM knowledge_nodes
-    WHERE name = %s OR %s LIKE CONCAT('%%', name, '%%')
-    ORDER BY (name = %s) DESC, CHAR_LENGTH(name) DESC, id ASC
-    LIMIT 1
-    """
-    with conn.cursor() as cursor:
-        cursor.execute(sql, (cleaned, cleaned, cleaned))
-        row = cursor.fetchone()
-        return int(row["id"]) if row else None
-
-
 def find_existing_mistake(
     conn: Any, user_id: int, error_tag: str, knowledge_point_id: Optional[int], knowledge_point: str
 ) -> Optional[Dict[str, Any]]:
@@ -190,11 +174,19 @@ def update_mistake_confirmation(
         cursor.execute(sql, (status, error_tag, error_detail, mistake_id))
 
 
-def list_knowledge_points(conn: Any) -> List[Dict[str, Any]]:
+def get_mistake_overview_stats(conn: Any, user_id: int) -> Dict[str, int]:
     sql = """
-    SELECT id, parent_id, course, name, description, difficulty, sort_order, status
-    FROM knowledge_nodes ORDER BY sort_order ASC, id ASC
+    SELECT COUNT(*) AS total,
+           COALESCE(SUM(confirmation_status = 'pending'), 0) AS pending,
+           COALESCE(SUM(occurrence_count >= 2), 0) AS repeated
+    FROM learning_mistakes
+    WHERE user_id = %s
     """
     with conn.cursor() as cursor:
-        cursor.execute(sql)
-        return list(cursor.fetchall())
+        cursor.execute(sql, (user_id,))
+        row = cursor.fetchone() or {}
+    return {
+        "total": int(row.get("total") or 0),
+        "pending": int(row.get("pending") or 0),
+        "repeated": int(row.get("repeated") or 0),
+    }

@@ -18,7 +18,7 @@
 |---|---|
 | `router.py` | `/api/interactive-study`，全部 student：创建/列表/详情/步骤/开场重试/结束 |
 | `schemas.py` | 会话、步骤、结束请求/响应；`action=attempt|hint|advance` |
-| `service.py` | 组合根公开 Protocol 编排，AI 任务通过 `supermath_ai.run_task` 并记录证据 |
+| `service.py` | 用例编排与状态持久化，只调用 `supermath_ai.public` 类型化任务方法（不拼 Prompt/不解析模型 JSON）；证据组装在 `context.py`，阶段/提示规则在 `policy.py` |
 | `repository.py` | 会话/消息 CRUD、尝试计数、最高提示层级、最近学生步骤 |
 
 ## 3. 接口

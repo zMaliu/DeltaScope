@@ -19,7 +19,7 @@
 | `schemas.py` | `ForumPostRequest`、`ForumChannelResponse`、`ForumPostResponse`、`ForumHomeResponse`、`ForumPostCreatedResponse` |
 | `service.py` | `KnowledgeCommonsService(db, learning_archive, ai=None)`：频道、帖子/回复、AI 整理、作者编辑/确认/退回、公共检索；仅作者可触发整理/确认，未确认草稿不进入公共列表 |
 | `repository.py` | 帖子/回复、知识卡与版本快照、相似帖/已发布知识卡检索（参数化 SQL） |
-| 跨模块 | 注入 `LearningArchivePublicApi` 与 `SuperMathAiPublicApi`；对外 `public.py` 提供 `search_published_cards(query,limit)` 给交互研习 |
+| 跨模块 | 构造注入 `IdentityAccessPublicApi / LearningContentPublicApi / LearningArchivePublicApi / SuperMathAiPublicApi`；作者昵称经 identity 补齐、知识点来自 content、Prompt/JSON 归一化由 AI 模块负责；对外提供 `search_published_cards` 与 `get_public_cards_overview` |
 
 ## 3. HTTP 接口（均需 student 角色）
 
@@ -53,7 +53,7 @@
 
 - 只通过 `app.modules.learning_archive.public.LearningArchivePublicApi.record_activity(..., conn=conn)` 写学习事件；不导入 learning_archive 内部实现。
 - 无其他模块读取论坛数据，不提供 `public.py`；`learning_archive` 看板中论坛发帖数来自 `learning_events` 的 `forum_post` 事件计数，不是直接查 `forum_posts`。
-- `Container` 注入顺序：`LearningArchiveService(db, weekly_practice, identity_access)` → `KnowledgeCommonsService(db, learning_archive)`。
+- `Container` 注入顺序：`IdentityAccessService`、`LearningContentService`、`LearningArchiveService(db, learning_content)` 先就绪，再构造 `KnowledgeCommonsService(db, identity_access, learning_content, learning_archive, supermath_ai)`；不再 JOIN `users`，Prompt/JSON 归一化交给 AI 模块。
 
 ## 7. 已知边界与目标差距
 

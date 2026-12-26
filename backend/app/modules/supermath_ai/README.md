@@ -18,8 +18,8 @@
 |---|---|
 | `router.py` | `/api/supermath-ai`：`/provider` GET/PUT/DELETE、`/provider/test`、`/chat`、`/overview`（均需登录） |
 | `schemas.py` | Provider、Chat、Overview DTO |
-| `service.py` | `SuperMathAiService`：Provider 解析、加密、测试、Chat、`run_task`、`get_latest_task`、`overview` |
-| `public.py` | `SuperMathAiPublicApi.run_task/get_latest_task`，供三个学习场景调用 |
+| `service.py` | `SuperMathAiService`：Provider 解析、加密、测试、Chat、内部 `run_task/get_latest_task`、类型化任务方法（委托 `tasks.py`）；不再承担跨表 overview |
+| `public.py` / `tasks.py` | `SuperMathAiPublicApi` 仅暴露类型化任务（周题提示/复盘、知识卡整理、研习引导/总结）与 Provider 状态；`tasks.py` 独占提示词、JSON 解析与归一化；`run_task` 仅为内部底层调用 |
 | `repository.py` | 用户配置读写、`ai_tasks` 写入/读取、中枢聚合读模型 |
 | `client.py` / `crypto.py` | OpenAI 兼容上游客户端与 Fernet 加密 |
 

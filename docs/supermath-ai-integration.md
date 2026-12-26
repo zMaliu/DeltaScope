@@ -1,6 +1,6 @@
 # SuperMath AI 与三场景联动实现说明
 
-> 状态：已实现（2026-12-23）；范围限定为 **SuperMath AI 中枢 + 周题精练 + 智库共研 + 交互研习**，**不包含 Lean 验证与图片 OCR**。
+> 状态：已实现（2026-12-23）；**2026-12-26 解耦重构后**：Prompt/JSON 归一化集中在 `supermath_ai/tasks.py`，业务模块只调 `SuperMathAiPublicApi` 类型化任务；`/overview` 由 `app/read_models.LearningHubService` 组合 public 查询；`learning_archive` 不再承担看板/排行或查询 `knowledge_nodes`，`knowledge_commons` 不再 JOIN `users`。范围限定为 **SuperMath AI 中枢 + 周题精练 + 智库共研 + 交互研习**，**不包含 Lean 验证与图片 OCR**。
 > 对应迁移：`0004_supermath_learning_loop`。产品规则仍以 [产品设计与业务规则](../product/product-design.md) 为准。
 
 ## 1. 交付范围

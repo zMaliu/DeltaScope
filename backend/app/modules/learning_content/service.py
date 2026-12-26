@@ -39,3 +39,11 @@ class LearningContentService:
     def get_knowledge_node(self, knowledge_point_id: int) -> Optional[Dict[str, Any]]:
         with self._db.connection() as conn:
             return repo.get_knowledge_node(conn, knowledge_point_id)
+
+    def list_knowledge_points(self) -> List[Dict[str, Any]]:
+        with self._db.connection() as conn:
+            return repo.list_knowledge_nodes(conn)
+
+    def find_knowledge_point_id(self, name: str) -> Optional[int]:
+        with self._db.connection() as conn:
+            return repo.find_knowledge_point_id(conn, name)

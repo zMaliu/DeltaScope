@@ -110,3 +110,14 @@ def list_students_basic(conn: Any) -> List[Dict[str, Any]]:
         cursor.execute(sql)
         rows: List[Dict[str, Any]] = cursor.fetchall()
         return rows
+
+
+def get_users_basics(conn: Any, user_ids: List[int]) -> List[Dict[str, Any]]:
+    ids = sorted({int(item) for item in user_ids if item is not None})
+    if not ids:
+        return []
+    placeholders = ", ".join(["%s"] * len(ids))
+    sql = f"SELECT id, nickname, avatar_url, role FROM users WHERE id IN ({placeholders})"
+    with conn.cursor() as cursor:
+        cursor.execute(sql, tuple(ids))
+        return list(cursor.fetchall())

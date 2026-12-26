@@ -38,7 +38,7 @@ backend/
 └── tests/README.md              # 单元/契约/架构/MySQL 集成测试
 ```
 
-业务模块固定分层：`router.py`（HTTP/鉴权/DTO）→ `schemas.py`（Pydantic 请求/响应）→ `service.py`（业务规则/事务/跨模块调用）→ `repository.py`（参数化 SQL，只接收 `conn`）；跨模块读取另提供 `public.py` Protocol，`weekly_practice` 另有 `models.py`。`supermath_ai` 实现用户/官方双通道、API Key 加密、连接测试、Chat、JSON 任务编排/解析/审计与中枢总览（`public.py` 供场景调用）；`weekly_practice` / `knowledge_commons` / `interactive_study` 已接入 AI 并通过公开 Protocol 与 `learning_archive` 错题库协作；`interactive_study` 拥有 `repository.py` 与真实会话/步骤持久化。Lean 与 OCR 尚未实现。模块细节看各自 README。
+业务模块固定分层：`router.py`（HTTP/鉴权/DTO）→ `schemas.py`（Pydantic 请求/响应）→ `service.py`（业务规则/事务/跨模块调用）→ `repository.py`（参数化 SQL，只接收 `conn`）；跨模块读取另提供 `public.py` Protocol，`weekly_practice` 另有 `models.py`。`supermath_ai` 实现用户/官方双通道、API Key 加密、连接测试、Chat、`tasks.py` 类型化任务 Prompt/解析/审计（`public.py` 只暴露类型化任务与 Provider 状态）；`weekly_practice` / `knowledge_commons` / `interactive_study` 只传结构化上下文并消费归一化结果。`learning_archive` 只拥有 `learning_events/learning_mistakes`；看板/排行与 SuperMath 总览由 `app/read_models/` 通过 public API 只读组合；模块无跨表 SQL、依赖图无环、无 `configure_*` setter。Lean 与 OCR 尚未实现。模块细节看各自 README。
 
 ## 4. 架构规则
 
@@ -48,10 +48,10 @@ backend/
      → repository(conn, SQL) → MySQL
 ```
 
-- **依赖方向无环**：`interactive_study` 通过 public Protocol 依赖 `supermath_ai / learning_archive / learning_content / weekly_practice / knowledge_commons`；`knowledge_commons → learning_archive + supermath_ai`；`weekly_practice` 在组合根注入 AI/档案适配器；`supermath_ai / learning_archive` 不反向导入场景实现；`core` 不导入任何 `app.modules`。
+- **依赖方向无环（自动守护）**：`weekly_practice → learning_archive / supermath_ai / learning_content`；`knowledge_commons → identity_access / learning_content / learning_archive / supermath_ai`；`interactive_study → weekly / knowledge_commons / archive / content / supermath_ai`；`learning_archive` 不再依赖 weekly/identity；`app/read_models → public APIs`。`test_architecture.py` 检查 public 导入图无环、SQL 仅访问自有表、禁止 `configure_*` 运行期注入、read_models 仅用 public 且无 SQL。
 - **跨模块只允许导入 `app.modules.<other>.public`**；不能导入其他模块的 service/repository/router/schemas/models；`backend/tests/test_architecture.py` 做 AST 导入守护。
 - **事务边界在 Service**：写用例 `with self._db.transaction() as conn:`，同一事务内所有 repository 复用同一 `conn`；只读用 `connection()`；Repository 不 commit/rollback、不访问 Flask `g/request`。
-- **数据所有权**：每张表只有一个写入方；派生总分 `student_scores` 由 `weekly_practice` 独占维护；跨模块共同写入（如 knowledge_commons 发帖 + learning_archive 事件）共享调用方 `conn`。
+- **数据所有权**：每张表只有一个写入方且模块 SQL 只访问自有表；`users`、`knowledge_nodes` 只能经 public API 被读取；派生总分 `student_scores` 由 `weekly_practice` 独占维护；跨模块共同写入（knowledge_commons 发帖 + learning_archive 事件）共享调用方 `conn`。
 - **响应/错误**：成功 `{"code":0,"data":...}`；`ApiError` 子类映射 401/403/409/400，`ValueError→400`，Pydantic 校验→400 带 `errors`，`NotImplementedError→501`（骨架接口），未知异常→500 并记录 `request_id`；所有响应带 `X-Request-ID`、`X-Content-Type-Options: nosniff`。
 - **认证**：自研 HMAC-SHA256 Bearer 令牌（`base64url(payload).hexsign`，默认 7 天）；`auth_required(role)` 只校验令牌声明，不回查数据库。
 
@@ -68,7 +68,7 @@ backend/
 | `supermath_ai` | Provider 配置（用户优先/官方兜底、Key 加密/掩码）、连接测试、Chat、结构化任务编排/JSON 校验/审计、中枢总览；OCR/Lean 未实现 | `user_ai_settings`、`ai_tasks` | `/api/supermath-ai`（`/provider*`、`/chat`、`/overview`） | [README](app/modules/supermath_ai/README.md) |
 | `interactive_study` | 三阶段交互研习、分级提示与完整讲解门槛、个人错题/已发布知识卡检索、完成总结/中止记录 | `study_sessions`、`study_steps` | `/api/interactive-study` | [README](app/modules/interactive_study/README.md) |
 
-公共 Protocol：`identity_access.list_student_basics()`；`weekly_practice` 提供提交统计、周批改汇总、总分映射与题目读取；`learning_archive` 提供事件写入与错题归档/确认/检索；`knowledge_commons` 提供已发布知识卡检索；`supermath_ai.run_task/get_latest_task` 供场景任务编排。详见 [模块索引](app/modules/README.md) 与 [AI 联动实现说明](../docs/supermath-ai-integration.md)。
+公共 Protocol：`identity_access` 提供学生基础信息与批量作者目录；`learning_content` 提供知识点读取/词表/名称解析；`weekly_practice` 提供提交统计、周批改汇总、总分映射、题目读取与周题快照；`learning_archive` 提供事件写入/计数、错题归档/确认/检索与错题总览快照；`knowledge_commons` 提供已发布知识卡检索与总览；`supermath_ai` 提供类型化 AI 任务与 Provider 状态；`interactive_study` 提供会话总览快照。`app/read_models` 仅组合这些 Protocol。详见 [模块索引](app/modules/README.md) 与 [AI 联动实现说明](../docs/supermath-ai-integration.md)。
 
 ## 6. 配置与扩展
 

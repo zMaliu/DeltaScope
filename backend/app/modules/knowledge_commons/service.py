@@ -2,9 +2,11 @@ from typing import Any, Dict, List, Optional
 
 from app.core.database import Database
 from app.core.errors import ApiError, AuthorizationError
+from app.modules.identity_access.public import IdentityAccessPublicApi
 from app.modules.knowledge_commons import repository as repo
 from app.modules.knowledge_commons.schemas import CardUpdateRequest
 from app.modules.learning_archive.public import LearningArchivePublicApi
+from app.modules.learning_content.public import LearningContentPublicApi
 from app.modules.supermath_ai.public import SuperMathAiPublicApi
 
 CHANNELS: List[Dict[str, str]] = [
@@ -35,28 +37,41 @@ def _string_list(value: Any, limit: int = 12) -> List[str]:
     return cleaned
 
 
-def _as_dict(value: Any) -> Dict[str, Any]:
-    return value if isinstance(value, dict) else {}
-
-
 class KnowledgeCommonsService:
     def __init__(
         self,
         db: Database,
+        identity_access: IdentityAccessPublicApi,
+        learning_content: LearningContentPublicApi,
         learning_archive: LearningArchivePublicApi,
         ai: Optional[SuperMathAiPublicApi] = None,
     ) -> None:
         self._db = db
+        self._identity_access = identity_access
+        self._content = learning_content
         self._learning_archive = learning_archive
         self._ai = ai
+
+    def _fill_authors(self, items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        ids = [int(item["author_id"]) for item in items if item.get("author_id") is not None]
+        directory = self._identity_access.get_users_basics(ids) if ids else {}
+        for item in items:
+            author_id = item.get("author_id")
+            if author_id is None:
+                item["author_name"] = ""
+            else:
+                user = directory.get(int(author_id)) or {}
+                item["author_name"] = user.get("nickname") or f"同学 #{author_id}"
+        return items
 
     def fetch_forum_home(self, channel: str = "") -> Dict[str, Any]:
         channels = [dict(item) for item in CHANNELS]
         with self._db.connection() as conn:
             posts: List[Dict[str, Any]] = repo.list_forum_posts(conn, channel=channel, limit=20)
+        self._fill_authors(posts)
         for post in posts:
             if not post.get("author_name"):
-                post["author_name"] = f"同学 #{post['author_id']}" if post.get("author_id") else "观微元示例"
+                post["author_name"] = "观微元示例"
         return {"channels": channels, "posts": posts}
 
     def fetch_forum_post(self, post_id: int, viewer_id: Optional[int] = None) -> Dict[str, Any]:
@@ -66,11 +81,10 @@ class KnowledgeCommonsService:
                 raise ValueError("帖子不存在或已下架")
             replies = repo.list_replies(conn, post_id)
             card = repo.get_card_by_source(conn, post_id)
+        self._fill_authors([post])
         if not post.get("author_name"):
-            post["author_name"] = f"同学 #{post['author_id']}" if post.get("author_id") else "观微元示例"
-        for reply in replies:
-            if not reply.get("author_name"):
-                reply["author_name"] = f"同学 #{reply['author_id']}"
+            post["author_name"] = "观微元示例"
+        self._fill_authors(replies)
         post["replies"] = replies
         post["knowledge_card"] = None
         if card and (
@@ -131,32 +145,11 @@ class KnowledgeCommonsService:
             raise ApiError("AI 服务尚未装配", status_code=503, code=503)
         return self._ai
 
-    @staticmethod
-    def _fields_from_ai(data: Dict[str, Any], post: Dict[str, Any], raw_content: str) -> Dict[str, Any]:
-        content = _text(data.get("content"), 20000) or raw_content.strip()[:20000]
-        if not content:
-            content = post["content"]
-        title = _text(data.get("title"), 128) or post["title"][:128]
-        if len(title) < 4:
-            title = (title + " · 知识卡")[:128]
-        summary = _text(data.get("summary"), 500) or content.replace("\n", " ")[:160]
-        knowledge_point = _text(data.get("knowledge_point"), 128) or "待归类"
-        course = _text(data.get("course"), 64) or str(post.get("course") or "")[:64]
-        return {
-            "title": title,
-            "summary": summary,
-            "content": content[:20000],
-            "course": course,
-            "knowledge_point": knowledge_point,
-            "tags": _string_list(data.get("tags"), 10),
-        }
-
     def _decorate(self, card: Dict[str, Any], viewer_id: Optional[int]) -> Dict[str, Any]:
         with self._db.connection() as conn:
             related_posts = repo.get_posts_by_ids(conn, card.get("related_post_ids") or [])
         card["related_posts"] = related_posts
-        if not card.get("author_name"):
-            card["author_name"] = f"同学 #{card['author_id']}"
+        self._fill_authors([card])
         card["is_owner"] = viewer_id is not None and int(card["author_id"]) == int(viewer_id)
         return card
 
@@ -180,12 +173,16 @@ class KnowledgeCommonsService:
             existing = repo.get_card_by_source(conn, post_id)
         if existing and existing["status"] == "published":
             raise ValueError("该讨论已发布知识卡，请先退回或直接修订已发布版本")
+        self._fill_authors([post])
+        self._fill_authors(replies)
+        if not post.get("author_name"):
+            post["author_name"] = "观微元示例"
         source_refs: List[Dict[str, Any]] = [
             {
                 "type": "forum_post",
                 "id": int(post["id"]),
                 "author_id": int(post["author_id"]),
-                "author_name": post.get("author_name") or f"同学 #{post['author_id']}",
+                "author_name": post.get("author_name") or "观微元示例",
             }
         ]
         for reply in replies:
@@ -197,40 +194,23 @@ class KnowledgeCommonsService:
                     "author_name": reply.get("author_name") or f"同学 #{reply['author_id']}",
                 }
             )
-        knowledge_points = [str(node["name"]) for node in self._learning_archive.list_knowledge_points()]
-        reply_lines = (
-            "\n".join(f"回复#{item['id']}：{item['content']}" for item in replies)
-            or "暂无回复，仅基于原帖整理。"
-        )
-        system_prompt = (
-            "你是观微元 SuperMath AI 的智库共研整理助手。把学生讨论整理为可复用但尚未确认的知识卡草稿。"
-            "只能提炼给定帖子与回复中的内容，不编造推导或补充未出现的结论；区分共识与未解决的分歧。"
-            "卡片正文使用清晰的小标题或步骤，保留前提条件和易错点。内容无论多正确都只是 AI 整理，"
-            "不得声称经过 Lean 形式化验证、教师审核或作者确认。"
-            "只输出一个合法 JSON 对象，不要使用 Markdown 代码块，字段为："
-            '{"title":"4到128字标题","summary":"一句话摘要","content":"结构化正文","knowledge_point":"主要知识点",'
-            '"course":"课程","tags":["标签"],"keywords":["用于检索相似帖的关键词"]}。'
-        )
-        user_prompt = (
-            f"帖子#{post['id']}｜标题：{post['title']}｜频道：{post['channel']}｜课程：{post['course'] or '未填写'}\n"
-            f"原帖正文：\n{post['content']}\n\n讨论回复：\n{reply_lines}\n\n"
-            f"知识点词表：{'、'.join(knowledge_points) or '无'}\n请整理为知识卡草稿。"
-        )
-        result = ai.run_task(
+        knowledge_points = [str(node["name"]) for node in self._content.list_knowledge_points()]
+        result = ai.organize_knowledge_card(
             user_id,
-            scene="knowledge_commons",
-            task_type="organize",
-            source_type="forum_post",
-            source_id=post_id,
-            system_prompt=system_prompt,
-            user_prompt=user_prompt,
-            expects_json=True,
+            post_id=post_id,
+            post={
+                "id": int(post["id"]),
+                "title": post["title"],
+                "channel": post["channel"],
+                "course": post.get("course") or "",
+                "content": post["content"],
+            },
+            replies=[{"id": int(item["id"]), "content": item["content"]} for item in replies],
+            knowledge_points=knowledge_points,
             evidence=source_refs,
-            request_excerpt=post["title"],
         )
-        raw_data = _as_dict(result.get("data"))
-        fields = self._fields_from_ai(raw_data, post, result.get("content") or "")
-        keywords = _string_list(raw_data.get("keywords"), 8)
+        fields = dict(result["fields"])
+        keywords = list(result["keywords"])
         search_terms = keywords + [fields["knowledge_point"], post.get("course") or ""]
         with self._db.connection() as conn:
             related = repo.search_related_posts(conn, search_terms, post_id, 4)
@@ -331,6 +311,28 @@ class KnowledgeCommonsService:
                 repo.update_card_fields(conn, card_id, fields, version, "rejected", "AI_GENERATED")
                 repo.insert_card_revision(conn, card_id, version, fields, "author_reject", user_id)
         return self.fetch_card(user_id, card_id)
+
+    def get_public_cards_overview(self, limit: int = 3) -> Dict[str, Any]:
+        safe_limit = max(1, min(int(limit), 10))
+        with self._db.connection() as conn:
+            cards = repo.list_public_cards(conn, limit=safe_limit)
+            total = repo.count_published_cards(conn)
+        self._fill_authors(cards)
+        items = [
+            {
+                "id": int(card["id"]),
+                "title": card["title"],
+                "summary": card.get("summary") or "",
+                "course": card.get("course") or "",
+                "knowledge_point": card.get("knowledge_point") or "",
+                "status": card["status"],
+                "version": int(card.get("version") or 1),
+                "verification_status": card.get("verification_status") or "AI_GENERATED",
+                "updated_at": card.get("updated_at"),
+            }
+            for card in cards
+        ]
+        return {"cards": items, "total": total}
 
     def search_published_cards(self, query: str = "", limit: int = 3) -> List[Dict[str, Any]]:
         with self._db.connection() as conn:
