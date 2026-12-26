@@ -20,6 +20,10 @@
 
 ## [Unreleased] - 2026-12-23
 
+### 文档工具
+
+- 修复开发状态台账在 VS Code 中的查看问题：核验 `development-status.xlsx`（ZIP/XML/表格/下拉/命名范围/条件格式均正常），移除工作表与表格重复的 `autoFilter` 定义并保留 `fullCalcOnLoad` 重算；新增 [product/development-status.md](product/development-status.md)（VS Code 原生 Markdown 预览，含状态分布/模块总览/144 项功能）与 [product/development-status.csv](product/development-status.csv)（UTF-8 BOM，18 列完整清单）；新增 `scripts/export-dev-status.py` 从 xlsx 同步导出镜像；新增 `.vscode/extensions.json` 推荐 Excel Viewer / Rainbow CSV；更新产品/根/工程文档中心的查看说明。
+
 ### 新增功能
 
 - **AI API 驱动入口（用户 API 优先 / 官方 API 兜底）**：`supermath_ai` 模块实现用户 OpenAI 兼容 API 配置（`GET/PUT/DELETE /api/supermath-ai/provider`）、连接测试（`POST /provider/test`）与通用 Chat 调用（`POST /chat`）；用户配置优先，未配置/关闭/不可解密时回退官方 API（`AI_OFFICIAL_*`），均未配置返回 503；上游失败/超时映射 502/504。

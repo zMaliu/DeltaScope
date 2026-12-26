@@ -28,11 +28,13 @@ DeltaScope（观微元）以 **SuperMath AI** 为智能中枢，连接 **周题�
 ├── eslint.config.mjs / .prettierrc.json / .editorconfig / .pre-commit-config.yaml
 ├── .github/workflows/ci.yml                     # CI：后端检查+MySQL集成、前端检查+Node测试+文档检查
 ├── scripts/check-docs.py                        # 本地 Markdown 链接/表格检查（CI 同步执行）
+├── scripts/export-dev-status.py                 # 从 development-status.xlsx 导出 VS Code 可读 Markdown/CSV 镜像
 │
 ├── product/                                     # 【产品设计工作区】产品/设计维护
 │   ├── README.md                                # 产品工作区说明、状态标签、文档规划
 │   ├── product-design.md                        # 产品设计与业务规则 v2.0（总纲）
-│   ├── development-status.xlsx                  # 开发状态总表（144 项功能、模块进度公式、迭代计划、字典、变更记录）
+│   ├── development-status.xlsx                  # 开发状态总表主表（144 项功能、模块进度公式、迭代计划、字典、变更记录）
+│   ├── development-status.md / .csv             # 台账只读镜像（VS Code 原生预览/搜索；CSV 为 18 列功能清单）
 │   ├── modules/                                 # 8 份模块详细设计工作稿 + 索引（定位/场景/页面结构/流程/验收）
 │   └── reference/                               # 原始材料归档（只读）
 │       ├── README.md
@@ -117,7 +119,7 @@ npm run check:docs                                # Markdown 链接与表格检�
 
 | 范围 | 入口 |
 |---|---|
-| 产品 | [产品工作区](product/README.md) · [产品设计与业务规则](product/product-design.md) · [开发状态总表（Excel）](product/development-status.xlsx) · [模块详细设计（8 份工作稿）](product/modules/README.md) · [原始材料](product/reference/README.md) |
+| 产品 | [产品工作区](product/README.md) · [产品设计与业务规则](product/product-design.md) · [开发状态总表（VS Code 可读 Markdown）](product/development-status.md) · [Excel 主表](product/development-status.xlsx) · [CSV](product/development-status.csv) · [模块详细设计（8 份工作稿）](product/modules/README.md) · [原始材料](product/reference/README.md) |
 | 工程 | [工程文档中心](docs/README.md) · [AI 三场景联动实现](docs/supermath-ai-integration.md) · [架构设计](docs/architecture.md) · [接口契约](docs/api-contract.md) · [开发规范](docs/development-guide.md) · [测试策略](docs/testing.md) · [部署运维](docs/deployment.md) · [ADR](docs/adr/README.md) |
 | 后端 | [后端 README](backend/README.md) · [core](backend/app/core/README.md) · [模块索引](backend/app/modules/README.md) · 各模块 README |
 | 前端 | [前端 README](frontend/README.md) · [小程序 README](frontend/miniprogram/README.md) · [前端测试](frontend/tests/README.md) |

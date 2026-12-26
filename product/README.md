@@ -9,7 +9,9 @@
 product/
 ├── README.md               # 本文件：产品工作区导航、维护规范
 ├── product-design.md       # 产品设计与业务规则 v2.0（总纲，当前唯一正式主文档）
-├── development-status.xlsx # 开发状态总表（144 项功能/模块总览公式/迭代计划/下拉字典/变更记录）
+├── development-status.xlsx # 开发状态总表（主表，144 项功能/模块总览公式/迭代计划/下拉字典/变更记录）
+├── development-status.md   # 开发状态总表只读 Markdown 镜像（VS Code 原生预览/搜索）
+├── development-status.csv  # 开发状态总表功能清单 CSV（UTF-8 BOM，VS Code/Excel 可读）
 ├── modules/                # 8 份模块详细设计工作稿 + 索引（定位/场景/页面结构/功能详解/验收标准）
 │   ├── README.md
 │   └── supermath-ai.md · weekly-practice.md · knowledge-commons.md · interactive-study.md
@@ -37,9 +39,9 @@ product/
 | 【目标规则】 | 已纳入新版产品设计、需要进入迭代 | 拆解任务/排期时引用，不可宣称已上线 |
 | 【待确认 Qxx】 | 方向明确但口径未定 | 先向产品负责人确认，再转为正式条款；不要自行补默认验收 |
 
-### 开发状态台账（Excel）
+### 开发状态台账（Excel）与 VS Code 查看
 
-[development-status.xlsx](development-status.xlsx) 是项目开发状态的标准台账，供产品、研发、测试、运营共同维护：
+[development-status.xlsx](development-status.xlsx) 是项目开发状态的标准主台账，供产品、研发、测试、运营共同维护：
 
 - `使用说明`：状态定义、18 个字段字典、新增功能/模块/枚举的扩展规范；
 - `模块总览`：8 个产品模块的功能总数、已实现/部分实现/接口骨架/开发中/待开发/待确认数量与已实现占比（COUNTIF/COUNTIFS 自动汇总；v1.1 基线：51 已实现、1 部分实现、2 接口骨架、35 待开发、55 待确认，合计 144）；
@@ -47,6 +49,25 @@ product/
 - `迭代计划`：阶段 0～3 路线、范围、关键交付、目标与当前状态；
 - `字典`：状态下拉命名范围来源，可扩充模块/状态/阶段/优先级；
 - `变更记录`：台账版本与修订说明。
+
+**VS Code 查看说明（已检查修复）**：
+
+> VS Code 原生**不解析 `.xlsx`**（xlsx 是 ZIP 二进制容器，直接点开只会提示无法以文本显示；文件结构已验证正常，Excel/WPS/macOS Quick Look 均可打开，不是文件损坏）。
+
+现在提供三种查看方式，任选其一：
+
+1. **推荐（无需安装扩展）**：打开 [development-status.md](development-status.md) —— 由 xlsx 自动导出的完整 Markdown 镜像（状态分布、模块总览、8 个模块 144 项功能清单），VS Code 直接预览/搜索/对比（`Cmd/Ctrl+Shift+V` 切换预览）。
+2. **完整数据表**：打开 [development-status.csv](development-status.csv) —— UTF-8 BOM 的 18 列 CSV，VS Code 可直接搜索或安装 CSV 插件以表格查看；Excel 双击也不乱码。
+3. **直接预览 xlsx**：仓库已添加 [.vscode/extensions.json](../.vscode/extensions.json) 推荐扩展，VS Code 打开项目时会提示安装 **Excel Viewer**（`GrapeCity.gc-excelviewer`）；安装后右键 `development-status.xlsx` → **Open Preview**（或 Reopen Editor With... → Excel Viewer）；CSV 推荐 `Rainbow CSV` 扩展。无需扩展时也可用 Excel/WPS/Numbers 打开。
+
+**镜像同步**：xlsx 是唯一维护主表；修改并保存 xlsx 后，在仓库根目录执行：
+
+```bash
+python3 -m pip install openpyxl   # 首次导出需要
+python3 scripts/export-dev-status.py   # 重新生成 development-status.md 与 .csv
+```
+
+> 兼容性修复：已移除工作簿中工作表级与表格级重复的 `autoFilter` 定义，只保留 Excel Table `FeatureStatus` 的筛选器；设置 `fullCalcOnLoad=1` 确保公式打开时重算；ZIP/XML/表格/下拉/命名范围/条件格式校验均通过。
 
 > 维护规则：功能状态以代码与测试实际状态为准；每轮迭代评审、每次 PR 合入后更新对应行与“最近更新”；产品目标规则以 `product-design.md` 与 `modules/*.md` 为准，本表跟踪开发落地进度。
 
