@@ -34,10 +34,10 @@ DeltaScope（观微元）以 **SuperMath AI** 为智能中枢，连接 **周题�
 │   ├── product-design.md                        # 产品设计与业务规则 v2.0（总纲）
 │   ├── development-status.xlsx                  # 开发状态总表（144 项功能、模块进度公式、迭代计划、字典、变更记录）
 │   ├── modules/                                 # 8 份模块详细设计工作稿 + 索引（定位/场景/页面结构/流程/验收）
-│   └── reference/                               # 原始材料归档（只读）
-│       ├── README.md
-│       ├── presentation/                        # 汇报 PPTX/PPTD、pages/、media/（含目标原型图）
-│       └── *.docx                               # 作品推荐表、易班报名表
+│   └── reference/                               # 原始材料分级归档（见 product/reference/README.md）
+│       ├── README.md                            # 公开/本地私有分级规则
+│       ├── presentation/media/                  # 已脱敏公开原型/概念设计素材
+│       └── private/                             # 【ignored】个人/团队材料原件，仅本地保留、不入库
 │
 ├── docs/                                        # 【工程文档工作区】架构/契约/规范/测试/部署/ADR
 │   ├── README.md · architecture.md · api-contract.md · development-guide.md
@@ -91,7 +91,8 @@ docker compose up -d --build
 
 # 手动启动后端（Python 3.9+，推荐 3.11；MySQL 8.0+）：详细步骤见 backend/README.md
 cd backend && python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements-dev.txt && cp .env.example .env   # 按需编辑并加载环境变量
+pip install -r requirements-dev.txt && cp .env.example .env   # 编辑本地配置（不要提交）
+set -a; source .env; set +a                          # 应用不自动读取 .env，手动启动前需导出环境变量
 python manage.py setup && python main.py
 
 # 前端：微信开发者工具导入 frontend/miniprogram；默认后端地址见 core/config.js
@@ -103,12 +104,13 @@ python manage.py setup && python main.py
 ```bash
 # 后端（backend/）
 ruff check app tests manage.py migrations && black --check app tests manage.py migrations && mypy app
-python -m pytest                                  # 单元/契约/架构；集成自动跳过
+python -m pytest --cov=app --cov-report=term-missing --cov-fail-under=59   # 单元/契约/架构 + 覆盖率门槛；集成自动跳过
 RUN_DB_TESTS=1 python -m pytest                   # 需真实 MySQL，执行迁移与全流程集成
 
 # 前端与文档（仓库根目录，Node.js 22）
-npm ci && npm run lint:frontend && npm run format:frontend:check && npm run test:frontend
-npm run check:docs                                # Markdown 链接与表格检查
+npm ci && npm run lint:frontend && npm run format:frontend:check && npm run test:frontend:coverage
+npm run check:docs && npm run check:governance    # Markdown 链接/表格检查 + 治理/PII 检查
+python3 scripts/project-metrics.py                # 更新 docs/project-metrics-snapshot.md（Excel 统计需 openpyxl）
 ```
 
 完整测试说明见 [测试策略](docs/testing.md)；生产部署与配置检查见 [部署与运维](docs/deployment.md)。

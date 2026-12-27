@@ -16,8 +16,8 @@ product/
 │       learning-archive.md · identity-access.md · learning-content.md · media-upload.md
 └── reference/              # 原始需求、汇报与原型材料（只读归档）
     ├── README.md
-    ├── presentation/       # deltascope-mvp-presentation.pptx/.pptd/pages/media
-    └── *.docx              # recommendation-form.docx、yiban-registration-form.docx
+    ├── presentation/media/ # 已脱敏的公开原型/概念设计素材（跟踪）
+    └── private/            # 个人/团队材料原件【ignored，仅本地保留，不入库】
 ```
 
 ## 2. 当前产品主文档

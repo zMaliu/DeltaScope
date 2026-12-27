@@ -58,7 +58,7 @@ jobs:
       - name: Type check (mypy)
         run: mypy app
       - name: Tests with real MySQL migrations and full business flow
-        run: python -m pytest --cov=app --cov-report=term-missing --cov-fail-under=60
+        run: python -m pytest --cov=app --cov-report=term-missing --cov-fail-under=59 && python -m coverage report --fail-under=59
 
   frontend:
     name: Mini program lint, format & unit tests

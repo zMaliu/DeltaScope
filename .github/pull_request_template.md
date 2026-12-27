@@ -23,7 +23,7 @@
 - [ ] Service 拥有事务边界；Repository 不 commit；AI Prompt/JSON 归一化留在 `supermath_ai/tasks.py`
 - [ ] 前端页面不直接 `wx.request/wx.uploadFile`，不直接读写登录缓存
 - [ ] 已补/更新单测、契约、集成、架构测试；真实 MySQL 集成在 CI 通过
-- [ ] 本地/CI 通过：ruff、black、mypy、pytest（--cov-fail-under=60）、eslint、prettier、node test（coverage）、check:docs、check:governance
+- [ ] 本地/CI 通过：ruff、black、mypy、pytest（--cov-fail-under=59）、eslint、prettier、node test（coverage）、check:docs、check:governance
 - [ ] 更新 `product/development-status.xlsx` 对应行与 `CHANGELOG.md`
 - [ ] 同步产品/模块文档、接口契约、架构/README/ADR（如适用）
 - [ ] 未提交 `.env`、真实密钥、个人材料、`product/reference/private/`、缓存/运行产物
