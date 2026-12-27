@@ -33,7 +33,7 @@ python manage.py setup && python main.py
 ## 当前状态（管理者 1 分钟版）
 
 - **已完成**：三场景联动、个人错题库、知识卡确认、AI Provider 双通道/加密/连接测试、8 模块边界与架构测试、CI（真实 MySQL + 覆盖率 + Dependabot + CodeQL + PII 检查）、`v0.1.0` Release。
-- **当前阶段**：进入 **M2 可发布 MVP 稳定版**；2 名业务开发 + 1 名 Agent 开发的分工与 5 周任务见 [product/development-status.xlsx](product/development-status.xlsx)「分工与周计划」页。
+- **当前阶段**：进入 **M2 可发布 MVP 稳定版**；2 名业务开发 + 1 名 Agent 开发的第一周分工与工作内容见 [product/development-status.xlsx](product/development-status.xlsx)「工作分工」页（第一周）。
 - **关键规则**：成员自主选择 `gzh`/`cwm`；`main` 需 PR + Code Owner 审核 + required checks；单人维护下管理员维护通道与成员自合并限制见 CONTRIBUTING 第 4 节。
 - **风险/待确认**：单人维护（Bus Factor=1）；Qxx 产品口径、staging、自动备份、监控告警与恢复演练待落地。
 
