@@ -1,0 +1,43 @@
+name: 需求 / 功能
+description: 新功能或体验改进（先过 DoR 再进入迭代）
+title: "[Feature] "
+labels: ["type:feature", "triage"]
+body:
+  - type: textarea
+    id: background
+    attributes:
+      label: 背景与目标用户/场景
+      description: 解决什么问题？对应产品总纲/模块文档哪一节？
+    validations: { required: true }
+  - type: input
+    id: module
+    attributes:
+      label: 所属产品模块
+      placeholder: "supermath-ai / weekly-practice / ..."
+    validations: { required: true }
+  - type: textarea
+    id: scope
+    attributes:
+      label: 范围与非目标
+    validations: { required: true }
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 验收条件（可验证）
+      description: 建议对应模块文档验收编号（如 SM-Cxx / WP-Txx）
+    validations: { required: true }
+  - type: input
+    id: deps
+    attributes:
+      label: 依赖 / 待确认 Qxx
+  - type: dropdown
+    id: size
+    attributes:
+      label: 规模（超过 L 需拆分）
+      options: ["S（≤半天）", "M（1–2天）", "L（3–5天，需拆分）"]
+    validations: { required: true }
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 验收证据（合并前填写）
+      description: 测试名/命令输出/手工验收记录

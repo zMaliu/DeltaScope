@@ -8,7 +8,10 @@
     "format:frontend": "prettier --write \"frontend/miniprogram/**/*.js\" \"frontend/tests/**/*.js\"",
     "format:frontend:check": "prettier --check \"frontend/miniprogram/**/*.js\" \"frontend/tests/**/*.js\"",
     "test:frontend": "node --test frontend/tests/*.test.js",
-    "check:docs": "python3 scripts/check-docs.py"
+    "check:docs": "python3 scripts/check-docs.py",
+    "test:frontend:coverage": "node --test --experimental-test-coverage --test-coverage-lines=85 --test-coverage-branches=75 --test-coverage-functions=80 frontend/tests/*.test.js",
+    "check:governance": "python3 scripts/check-governance.py",
+    "metrics": "python3 scripts/project-metrics.py"
   },
   "devDependencies": {
     "@eslint/js": "9.17.0",

@@ -2,6 +2,7 @@
 
 > 本文档是项目协作要求的**唯一维护入口**；后续新增或调整的协作要求统一追加到本文，不再散落在聊天或临时约定中。
 > 适用仓库：`zMaliu/DeltaScope`（**public**，2026-12-27 起）；最后更新：2026-12-27。
+> **配套规范**：项目计划与需求治理 [project-plan.md](project-plan.md) · 质量量化门禁 [quality-gates.md](quality-gates.md) · 发布与运维 [release-and-operations.md](release-and-operations.md) · 度量与配置管理 [project-metrics.md](project-metrics.md) · 安全策略 [../SECURITY.md](../SECURITY.md)
 
 ## 1. 分支模型与权限约定
 
@@ -38,6 +39,13 @@
 当前保留成员 write 权限以维持 `gzh`/`cwm` 推送；如选择上述方案之一，在 GitHub Settings 完成调整后同步更新本节。
 
 > CI 配置已同步修复：CI 后端使用 Python 3.11（`mypy python_version=3.11`，与 Docker 运行时一致）；`main` 提交 `b12f17a` 的 CI 两个 job 均通过。
+
+## 1.2 隐私分级与 PII 治理（P0）
+
+- 含个人信息/团队身份信息的原始材料（推荐表、报名表、汇报 PPT/PPTD/页面源文件及个人元数据）**只允许放本地 ignored 的 `product/reference/private/`**，不得入库、不得公开、不得在文档中链接；公开保留的只有已脱敏的产品原型素材 `product/reference/presentation/media/` 与说明文档，具体分级见 [product/reference/README.md](../product/reference/README.md)。
+- 敏感原件曾存在于公开历史中，已于 2026-12-27 从 `main`/`gzh`/`cwm` 的 Git 历史清理；协作者必须重新克隆或按维护者通知重置本地分支，不能继续推送旧历史。
+- CI 的 `scripts/check-governance.py` 会拦截被跟踪的敏感原件/运行缓存；真实 `.env`、密钥、上传文件、私有目录均被 `.gitignore` 忽略。
+- 新增材料先按“是否含姓名、学号、电话、邮箱、证件号、学院/班级、指导教师、成员名单或办公文档个人元数据”分级；不确定时默认放 `private/`。
 
 ## 2. 成员工作流程
 
@@ -103,3 +111,4 @@ git push origin gzh                 # 或 cwm，取决于本次选择
 | 2026-12-27 | 初版协作规范；新增 `gzh`、`cwm` 集成分支；约定通过 PR 由 zMaliu 审核后合入 `main` | zMaliu |
 | 2026-12-27 | 仓库转 public；`main` 启用 branch protection（1 approval + Code Owner 审查 + 2 项 required checks + 禁止 force push/删除 + 对话解决）；修复 CI Python/mypy 版本并验证通过 | zMaliu |
 | 2026-12-27 | **取消成员与分支绑定**：`gzh`、`cwm` 为成员可自主选择的共享开发分支，不要求固定成员对应固定分支 | zMaliu |
+| 2026-12-27 | 建立单人版项目计划/需求治理、质量量化门禁、发布运维手册、度量与配置基线；个人材料迁入 ignored `product/reference/private/` 并清理公开 Git 历史；补充 LICENSE/SECURITY/Dependabot/CodeQL/Issue 模板 | zMaliu |

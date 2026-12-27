@@ -14,6 +14,10 @@
 | [接口契约](api-contract.md) | 认证、响应包、错误码、全部 REST 接口与 DTO 字段 | 前后端研发、测试 | 接口新增/修改时与代码、前端 service 同步 |
 | [SuperMath AI 与三场景联动实现说明](supermath-ai-integration.md) | 已实现的 AI 编排/审计、错题归档、知识卡作者确认、交互研习三阶段、迁移 0004、环境变量与微信开发者工具验证记录 | 全体研发、测试 | 联动接口/流程/范围变化时同步 |
 | [协作规范](collaboration.md) | **协作要求唯一维护入口**：分支模型（`main`/`gzh`/`cwm`）、仓库权限现状、成员 PR 流程、审核合并规则、后续协作要求与变更记录 | 全体成员、维护者 | 协作流程/权限/分支规则变化时 |
+| [项目计划与需求治理](project-plan.md) | 单人维护版 DoR/DoD、需求全生命周期闭环、里程碑、WIP 限制、风险/决策登记、周复盘模板 | 维护者、协作者 | 每周复盘/需求或风险变化时 |
+| [质量保证与量化门禁](quality-gates.md) | required checks、后端/前端覆盖率门槛、静态检查、依赖/安全扫描、质量指标 | 全体研发、测试 | 门禁/阈值/工具链变更时 |
+| [发布与运维管理](release-and-operations.md) | 环境/版本策略、发布前 Go/No-Go、发布/回滚、备份恢复、监控告警、SLO、应急预案、发布记录 | 维护者、运维 | 发布流程/运维配置变化时 |
+| [项目度量与配置管理](project-metrics.md) | 指标口径、配置基线、变更控制、复盘节奏、自动采集 [快照](project-metrics-snapshot.md) | 维护者 | 每次复盘/配置基线变化时 |
 | [开发规范](development-guide.md) | 环境变量、编码规范、新增接口/模块/页面流程、Git 协作、DoD | 全体研发 | 规范/工具链/流程变更时 |
 | [测试策略](testing.md) | 测试金字塔、测试文件分工、本地与 CI 执行、发布前验收清单 | 全体研发、测试 | 测试分层/命令/验收项变化时 |
 | [部署与运维](deployment.md) | Docker/手动启动、迁移、管理员初始化、生产配置、备份与排障 | 运维、后端研发 | 部署拓扑/环境变量/发布流程变化时 |
@@ -43,8 +47,8 @@
 
 ## 4. 快速入口
 
-- 根 [README](../README.md) · [参与开发](../CONTRIBUTING.md) · [协作规范（分支/权限/PR）](collaboration.md) · [变更记录](../CHANGELOG.md)
+- 根 [README](../README.md) · [参与开发](../CONTRIBUTING.md) · [协作规范（分支/权限/PR）](collaboration.md) · [项目计划](project-plan.md) · [质量门禁](quality-gates.md) · [发布运维](release-and-operations.md) · [项目度量](project-metrics.md) · [变更记录](../CHANGELOG.md)
 - [产品工作区](../product/README.md) · [产品设计与业务规则](../product/product-design.md) · [产品模块文档索引](../product/modules/README.md)
 - [后端开发说明](../backend/README.md) · [前端开发说明](../frontend/README.md) · [数据库说明](../database/README.md)
-- [CI 配置](../.github/workflows/ci.yml) · [PR 模板](../.github/pull_request_template.md)
+- [CI 配置](../.github/workflows/ci.yml) · [CodeQL](../.github/workflows/codeql.yml) · [PR 模板](../.github/pull_request_template.md) · [Issue 模板](../.github/ISSUE_TEMPLATE) · [安全策略](../SECURITY.md) · [许可证](../LICENSE)
 - 文档校验：`npm run check:docs`（[scripts/check-docs.py](../scripts/check-docs.py)，检查本地链接与 Markdown 表格）

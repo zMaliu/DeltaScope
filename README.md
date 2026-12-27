@@ -16,7 +16,7 @@ DeltaScope（观微元）以 **SuperMath AI** 为智能中枢，连接 **周题�
 | 测试 / QA | [测试策略](docs/testing.md) · [后端测试说明](backend/tests/README.md) · [前端测试说明](frontend/tests/README.md) | `backend/tests/`、`frontend/tests/` |
 | 运维 / 发布 | [部署与运维](docs/deployment.md) · [CI](.github/workflows/ci.yml) | `docker-compose.yml`、`backend/Dockerfile` |
 | 数据库 | [数据库说明](database/README.md) · [迁移目录说明](backend/migrations/README.md) | `backend/migrations/` |
-| 新成员 / 贡献 | [参与开发](CONTRIBUTING.md) · [协作规范（分支/权限/PR）](docs/collaboration.md) · [开发规范](docs/development-guide.md) · [变更记录](CHANGELOG.md) | 根目录 + 上述目录 |
+| 新成员 / 贡献 | [参与开发](CONTRIBUTING.md) · [协作规范（分支/权限/PR）](docs/collaboration.md) · [项目计划与需求治理](docs/project-plan.md) · [质量门禁](docs/quality-gates.md) · [发布运维](docs/release-and-operations.md) · [开发规范](docs/development-guide.md) · [变更记录](CHANGELOG.md) | 根目录 + 上述目录 |
 
 ## 2. 目录架构
 
@@ -121,7 +121,7 @@ npm run check:docs                                # Markdown 链接与表格检�
 | 工程 | [工程文档中心](docs/README.md) · [AI 三场景联动实现](docs/supermath-ai-integration.md) · [架构设计](docs/architecture.md) · [接口契约](docs/api-contract.md) · [开发规范](docs/development-guide.md) · [测试策略](docs/testing.md) · [部署运维](docs/deployment.md) · [ADR](docs/adr/README.md) |
 | 后端 | [后端 README](backend/README.md) · [core](backend/app/core/README.md) · [模块索引](backend/app/modules/README.md) · 各模块 README |
 | 前端 | [前端 README](frontend/README.md) · [小程序 README](frontend/miniprogram/README.md) · [前端测试](frontend/tests/README.md) |
-| 数据库与协作 | [数据库说明](database/README.md) · [迁移目录](backend/migrations/README.md) · [参与开发](CONTRIBUTING.md) · [协作规范（分支/权限/PR）](docs/collaboration.md) · [变更记录](CHANGELOG.md) |
+| 数据库与协作 | [数据库说明](database/README.md) · [迁移目录](backend/migrations/README.md) · [参与开发](CONTRIBUTING.md) · [协作规范（分支/权限/PR）](docs/collaboration.md) · [项目计划](docs/project-plan.md) · [质量门禁](docs/quality-gates.md) · [发布运维](docs/release-and-operations.md) · [度量快照](docs/project-metrics-snapshot.md) · [安全策略](SECURITY.md) · [变更记录](CHANGELOG.md) |
 
 ## 5. 规范
 

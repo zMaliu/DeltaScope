@@ -1,0 +1,26 @@
+name: 缺陷
+description: 报告缺陷/回归
+title: "[Bug] "
+labels: ["type:bug", "triage"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: 现象与期望
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / 环境
+      description: commit/tag、浏览器/微信开发者工具版本（勿粘贴密钥/个人信息）
+    validations: { required: true }
+  - type: dropdown
+    id: severity
+    attributes:
+      label: 严重级别
+      options: ["P0 数据/安全/全站不可用", "P1 核心链路阻塞", "P2 一般缺陷", "P3 体验问题"]
+    validations: { required: true }
+  - type: textarea
+    id: verify
+    attributes:
+      label: 修复验证与回归测试

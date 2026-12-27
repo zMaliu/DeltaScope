@@ -51,3 +51,12 @@ Thumbs.db
 # WeChat DevTools private configuration
 frontend/miniprogram/project.private.config.json
 .project.private.config.json
+
+# P0 privacy: personal / team-identifying materials stay local only (never commit)
+# Keep sanitized product prototype images under product/reference/presentation/media/ tracked.
+product/reference/private/
+product/reference/recommendation-form.docx
+product/reference/yiban-registration-form.docx
+product/reference/presentation/deltascope-mvp-presentation.pptx
+product/reference/presentation/deltascope-mvp-presentation.pptd
+product/reference/presentation/pages/

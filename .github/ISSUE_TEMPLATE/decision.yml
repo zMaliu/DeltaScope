@@ -1,0 +1,23 @@
+name: 决策 / 待确认 Qxx
+description: 需要确定口径/范围/技术选型的问题
+title: "[Decision] Qxx / 主题"
+labels: ["type:decision", "triage"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: 待确认问题
+    validations: { required: true }
+  - type: textarea
+    id: options
+    attributes:
+      label: 可选项与影响（范围/成本/风险）
+    validations: { required: true }
+  - type: textarea
+    id: decision
+    attributes:
+      label: 决策结论与日期
+  - type: textarea
+    id: sync
+    attributes:
+      label: 同步位置（product-design/模块文档/ADR/台账）

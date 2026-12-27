@@ -58,7 +58,7 @@ jobs:
       - name: Type check (mypy)
         run: mypy app
       - name: Tests with real MySQL migrations and full business flow
-        run: python -m pytest --cov=app --cov-report=term-missing
+        run: python -m pytest --cov=app --cov-report=term-missing --cov-fail-under=60
 
   frontend:
     name: Mini program lint, format & unit tests
@@ -76,7 +76,9 @@ jobs:
         run: npm run lint:frontend
       - name: Prettier check
         run: npm run format:frontend:check
-      - name: Node tests
-        run: npm run test:frontend
+      - name: Node tests & coverage
+        run: npm run test:frontend:coverage
       - name: Docs links & tables
         run: npm run check:docs
+      - name: Governance & PII guard
+        run: npm run check:governance
