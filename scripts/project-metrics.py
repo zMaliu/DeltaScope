@@ -9,7 +9,6 @@ from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SNAPSHOT = ROOT / "docs" / "project-metrics-snapshot.md"
 
 
 def run(*args: str) -> str:
@@ -50,9 +49,9 @@ def main() -> int:
         xlsx_line = f"{len(rows)} 项功能（" + "、".join(f"{k} {v}" for k, v in counts.most_common()) + "）"
 
     lines = [
-        "# 项目度量快照（自动生成）",
+        "# 项目度量快照（本地/终端输出，不写入仓库）",
         "",
-        f"> 采集时间：{date.today().isoformat()}；数据来源：Git 工作区 + 跟踪文件 + Excel 台账。重新生成：`python3 scripts/project-metrics.py`。",
+        f"> 采集时间：{date.today().isoformat()}；数据来源：Git 工作区 + 跟踪文件 + Excel 台账。运行：`python3 scripts/project-metrics.py`（仅打印，不生成文件）。",
         "",
         "| 指标 | 当前值 |",
         "|---|---|",
@@ -73,7 +72,6 @@ def main() -> int:
         "",
     ]
     text = "\n".join(lines)
-    SNAPSHOT.write_text(text, encoding="utf-8")
     print(text)
     return 0
 

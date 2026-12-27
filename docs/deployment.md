@@ -91,3 +91,49 @@ python main.py          # 默认 127.0.0.1:5051
 - 管理员无法初始化：确认 `ADMIN_PASSWORD` 非空、数据库已迁移、账号未被普通用户占用；普通用户的 `account` 是规范化手机号，不会与 `admin` 冲突。
 - 上传无法访问：检查 `UPLOADS_DIR`、卷挂载与目录写权限；上传文件通过 `/uploads/<uuid>.<ext>` 访问。
 - 修改了 `core/config.js` 后需重新编译小程序；生产环境变量修改后需重启后端容器。
+
+## 7. 版本、发布与回滚
+
+### 7.1 环境与版本
+
+- 环境：local/dev、CI、staging（发布前验收/迁移演练，可选）、production（`APP_ENV=production` 强校验；仅 HTTPS 反代暴露）。当前 `main.py`/Dockerfile 默认开发服务器，正式上线切换 Waitress/Gunicorn + 反代/告警（独立生产化任务）。
+- 版本：SemVer `MAJOR.MINOR.PATCH`；根 `VERSION`、Git tag `vX.Y.Z`、GitHub Release 一致；`main` 每个可发布里程碑打 tag，发布后 tag 不可移动。
+
+### 7.2 发布前 Go/No-Go 检查单
+
+- [ ] `main` 的 required checks 全绿（后端+前端/文档/治理）；覆盖率门槛达标；ruff/black/mypy/eslint/prettier 零错误；
+- [ ] 验收条件有证据；接口/前端/配置/迁移同步 `docs/api-contract.md`、`.env.example`、模块 README、`CHANGELOG.md`、`development-status.xlsx`；
+- [ ] 数据库迁移 upgrade+downgrade 已审阅并在真实 MySQL/CI 跑过；记录迁移前备份与回滚步骤；
+- [ ] 已确认回滚点（上一稳定 tag/镜像 + 数据库备份）；staging 或本地等效演练完成并记录，未做项写明风险/补偿。
+
+### 7.3 发布步骤
+
+1. 冻结范围，记录发布 commit SHA；确认全部门禁通过。
+2. 更新 `VERSION`/`CHANGELOG.md`，提交版本变更；创建并推送 tag/Release：
+   ```bash
+   git tag -a vX.Y.Z -m "DeltaScope vX.Y.Z" && git push origin vX.Y.Z
+   gh release create vX.Y.Z --verify-tag --generate-notes
+   ```
+3. 备份 MySQL（`mysqldump --single-transaction --routines --triggers`，验证备份非空可读）；执行 `python manage.py migrate`/容器 `setup`，确认 Alembic head；失败停止、不启动新版本。
+4. 部署指定 tag/commit；更新 `.env`（不打印密钥）；启动；检查 `/health/live` 与 `/health/ready`。
+5. 冒烟验证：登录、健康检查、本次改动相关核心链路；记录结果/时间；更新 GitHub Release/发布记录；失败 24h 内写复盘 Issue。
+
+### 7.4 回滚与故障处理
+
+- 触发：核心接口 5xx、登录/权限不可用、迁移异常、关键功能不可用或数据损坏风险——立即止损，不等待扩大。
+- 代码回滚：切回上一稳定 tag/镜像重新部署；不改写 `main` 历史，修复走新提交/PR。数据库回滚优先 Alembic downgrade（已审阅），破坏性变更用发布前备份恢复并校验关键表/抽样数据。
+- 恢复后确认健康检查/核心链路；记录时间线、影响、根因、修复与预防措施（Issue 跟踪），更新风险/测试。
+
+## 8. 备份、监控与应急
+
+- **备份**：生产每日 MySQL 逻辑备份（保留≥7 日+4 周）与 `UPLOADS_DIR` 增量备份，存放到异盘/对象存储；发布前额外备份；`.env` 加密保管不入库；目标试点期 RPO≤24h、RTO≤4h（正式生产按业务收紧）。
+- **恢复演练**：每季度至少一次（首次上线前必须一次）：备份恢复到临时库/目录，验证迁移版本、关键表计数、登录+核心链路；记录在 Issue/Release。
+- **日志/告警（生产试点前补齐）**：应用日志含 request_id/状态码/耗时/错误摘要，禁止打印 Token/API Key/密码/完整手机号，保留≥7 天；告警覆盖 readiness 连续失败、5xx 比例、DB 连接/磁盘、备份失败、Dependabot/CodeQL 高危，通知唯一维护者并记录渠道。
+- **SLO 建议（试点期）**：可用性≥99%（计划维护除外）；核心读请求 P95≤1s；外部 AI 调用失败显式降级/提示并监控失败率。每日/每周巡检健康、错误日志、容量、备份、告警，记录进迭代复盘。
+- **应急预案**：发现→记录并必要时切回上一稳定版本→查 request_id/健康/DB/AI 状态→回滚/恢复/禁用外部 AI→验证并记录影响/恢复时间→24h 内复盘（时间线/根因/改进项/回归测试）。
+
+## 9. 发布记录
+
+| 日期 | 版本/tag | commit | 迁移/备份 | 验证结果 | 回滚点 | 备注 |
+|---|---|---|---|---|---|---|
+| 2026-12-27 | v0.1.0 | 29da9a0 | 初始基线（无新迁移） | CI 全绿 | 上一稳定版本 | 治理与质量基线首发 |
