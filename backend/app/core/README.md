@@ -24,7 +24,7 @@
 
 - 业务模块、`TokenService` 不直接读 `os.environ`；需要配置时从构造函数接收 `Settings` 或具体参数。`Settings` 同时承载 AI 驱动配置：`ai_official_base_url/api_key/model`、`ai_request_timeout`、`ai_allow_private_base_url`、`ai_settings_secret`（见 `.env.example`）；`supermath_ai` 从注入的 Settings 读取，不在业务模块直接读环境变量。
 - `core` 不得导入 `app.modules`；`tests/test_architecture.py` 自动检查。
-- 不在 core 预留未使用接口；新的外部依赖（短信、对象存储、AI 供应商等）放到对应模块适配层或显式注入 `Container`（见 [开发规范](../../../docs/development-guide.md)）。
+- 不在 core 预留未使用接口；新的外部依赖（短信、对象存储、AI 供应商等）放到对应模块适配层或显式注入 `Container`（见 [参与开发手册](../../../CONTRIBUTING.md)）。
 
 ### 2.2 事务边界
 
@@ -47,7 +47,7 @@
 
 - 安全相关测试：`backend/tests/test_core_security.py`（密码哈希与旧哈希兼容、令牌篡改/过期/错密钥、生产配置校验与不随机补密钥）。
 - 事务/SQL 行为主要由各模块 service 测试与 `test_integration_mysql.py` 验证（真实 MySQL）。
-- 修改 `Settings` 字段/校验：同步更新 `.env.example`、[开发规范](../../../docs/development-guide.md)（环境变量表）、部署文档与 `test_core_security.py`。
+- 修改 `Settings` 字段/校验：同步更新 `.env.example`、[参与开发手册](../../../CONTRIBUTING.md)（环境变量表）、部署文档与 `test_core_security.py`。
 - 修改令牌格式/认证：同步更新 `core/security/tokens.py`、`core/auth.py`、身份模块测试、接口契约与 `docs/architecture.md`；若要实现角色即时回查，需评估新增数据库依赖/缓存与性能。
 - 修改错误映射/响应包：同步更新 `tests/test_http_contract.py`、接口契约与前端 `core/request.js` 错误处理约定。
 

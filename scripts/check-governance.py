@@ -12,7 +12,6 @@ ROOT = Path(__file__).resolve().parents[1]
 REQUIRED_FILES = [
     "README.md",
     "CONTRIBUTING.md",
-    "docs/collaboration.md",
     "docs/deployment.md",
     "docs/architecture.md",
     "docs/api-contract.md",

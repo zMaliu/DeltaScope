@@ -72,7 +72,7 @@ backend/
 
 ## 6. 配置与扩展
 
-- 配置只在 `app/core/config.py::Settings.from_env()` 读取并冻结；完整环境变量表见 [开发规范](../docs/development-guide.md#12-环境变量) 与 [.env.example](.env.example)。核心：`APP_ENV`、`FLASK_RUN_HOST/PORT/DEBUG`、`DB_*`、`TOKEN_SECRET/TOKEN_EXPIRES_IN`、`ADMIN_*`、`TEACHER_AUTH_CODE`、`MAX_CONTENT_LENGTH/MAX_UPLOAD_MB/ALLOWED_UPLOAD_EXTENSIONS/UPLOADS_DIR`；AI 驱动：`AI_OFFICIAL_BASE_URL/AI_OFFICIAL_API_KEY/AI_OFFICIAL_MODEL/AI_REQUEST_TIMEOUT/AI_ALLOW_PRIVATE_BASE_URL/AI_TRUSTED_HOSTS/AI_SETTINGS_SECRET`；真实 Key 仅放本地 `backend/.env`（已忽略）。生产强校验 DB 密码非空且非 root、`TOKEN_SECRET` ≥32 字符、管理员/教师认证配置齐全、debug 关闭。
+- 配置只在 `app/core/config.py::Settings.from_env()` 读取并冻结；完整环境变量表见 [配置模板](.env.example) 与 [.env.example](.env.example)。核心：`APP_ENV`、`FLASK_RUN_HOST/PORT/DEBUG`、`DB_*`、`TOKEN_SECRET/TOKEN_EXPIRES_IN`、`ADMIN_*`、`TEACHER_AUTH_CODE`、`MAX_CONTENT_LENGTH/MAX_UPLOAD_MB/ALLOWED_UPLOAD_EXTENSIONS/UPLOADS_DIR`；AI 驱动：`AI_OFFICIAL_BASE_URL/AI_OFFICIAL_API_KEY/AI_OFFICIAL_MODEL/AI_REQUEST_TIMEOUT/AI_ALLOW_PRIVATE_BASE_URL/AI_TRUSTED_HOSTS/AI_SETTINGS_SECRET`；真实 Key 仅放本地 `backend/.env`（已忽略）。生产强校验 DB 密码非空且非 root、`TOKEN_SECRET` ≥32 字符、管理员/教师认证配置齐全、debug 关闭。
 - 既有模块新增用例：`schemas.py`（DTO）→ `repository.py`（conn SQL）→ `service.py`（规则/事务）→ `router.py`（鉴权/校验/包装）→ 补单元/契约/集成测试与模块 README/接口契约/产品条款。
 - 新增业务模块：建 `app/modules/<name>/`（router/schemas/service/repository/README + 按需 public/models）→ 在 `container.py` 装配并注册蓝图 → 新增 Alembic revision（见 [database/README.md](../database/README.md)）→ 更新 [模块索引](app/modules/README.md)、架构/接口/产品文档与测试。
 - 不预留未使用接口；新外部依赖放 core 或模块适配层，经 Container 注入。
@@ -103,5 +103,5 @@ RUN_DB_TESTS=1 python -m pytest                 # 需 MySQL 与 DB_* 环境，�
 ## 9. 相关文档
 
 - [模块索引](app/modules/README.md) · [core 说明](app/core/README.md) · [迁移目录](migrations/README.md) · [测试目录](tests/README.md)
-- [架构设计](../docs/architecture.md) · [接口契约](../docs/api-contract.md) · [开发规范](../docs/development-guide.md) · [测试策略](../docs/testing.md) · [部署与运维](../docs/deployment.md) · [ADR](../docs/adr/README.md)
+- [架构设计](../docs/architecture.md) · [接口契约](../docs/api-contract.md) · [参与开发手册](../CONTRIBUTING.md) · [测试策略](../docs/testing.md) · [部署与运维](../docs/deployment.md) · [ADR](../docs/adr/README.md)
 - [数据库说明](../database/README.md) · [产品工作区](../product/README.md) · [产品模块详细设计（8 份工作稿）](../product/modules/README.md) · [根 README](../README.md)
