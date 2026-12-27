@@ -32,7 +32,7 @@ backend/
 │   ├── core/README.md           # 技术基座（config/database/errors/http/auth/clock/security）
 │   └── modules/README.md        # 8 个产品模块索引、规则、新增模块检查表
 │       ├── identity_access/ weekly_practice/ knowledge_commons/ learning_content/ learning_archive/ media_upload/
-│       ├── supermath_ai/       # Provider 双通道、结构化任务编排、审计、学习中枢总览
+│       ├── supermath_ai/       # Provider 双通道、有界只读工具循环、类型化任务编排、审计
 │       └── interactive_study/   # 三阶段交互研习、个人错题/知识卡检索、总结推荐
 ├── migrations/README.md         # Alembic env、versions（schema 唯一来源）
 └── tests/README.md              # 单元/契约/架构/MySQL 集成测试
@@ -65,14 +65,14 @@ backend/
 | `learning_content` | 学习资源、知识图谱 | `learning_resources`、`knowledge_nodes` | `/api/learning-content` | [README](app/modules/learning_content/README.md) |
 | `learning_archive` | 学习事件、学情看板、排行榜、个人错题库聚合/确认/检索 | `learning_events`、`learning_mistakes` | `/api/learning-archive` | [README](app/modules/learning_archive/README.md) |
 | `media_upload` | 图片上传与静态访问 | `UPLOADS_DIR` 文件 | `/api/media-upload`、`/uploads/*` | [README](app/modules/media_upload/README.md) |
-| `supermath_ai` | Provider 配置（用户优先/官方兜底、Key 加密/掩码）、连接测试、Chat、结构化任务编排/JSON 校验/审计、中枢总览；OCR/Lean 未实现 | `user_ai_settings`、`ai_tasks` | `/api/supermath-ai`（`/provider*`、`/chat`、`/overview`） | [README](app/modules/supermath_ai/README.md) |
+| `supermath_ai` | Provider 配置（用户优先/官方兜底、Key 加密/掩码）、连接测试、Chat、有界只读工具循环（`AgentLoop` + `ToolRegistry`/`PermissionManager`/`context` 预算）、类型化任务编排/JSON 校验/审计（含 `tool_trace`）；OCR/Lean 未实现 | `user_ai_settings`、`ai_tasks` | `/api/supermath-ai`（`/provider*`、`/chat`、`/overview`） | [README](app/modules/supermath_ai/README.md) |
 | `interactive_study` | 三阶段交互研习、分级提示与完整讲解门槛、个人错题/已发布知识卡检索、完成总结/中止记录 | `study_sessions`、`study_steps` | `/api/interactive-study` | [README](app/modules/interactive_study/README.md) |
 
 公共 Protocol：`identity_access` 提供学生基础信息与批量作者目录；`learning_content` 提供知识点读取/词表/名称解析；`weekly_practice` 提供提交统计、周批改汇总、总分映射、题目读取与周题快照；`learning_archive` 提供事件写入/计数、错题归档/确认/检索与错题总览快照；`knowledge_commons` 提供已发布知识卡检索与总览；`supermath_ai` 提供类型化 AI 任务与 Provider 状态；`interactive_study` 提供会话总览快照。`app/read_models` 仅组合这些 Protocol。详见 [模块索引](app/modules/README.md) 与 [AI 联动实现说明](../docs/supermath-ai-integration.md)。
 
 ## 6. 配置与扩展
 
-- 配置只在 `app/core/config.py::Settings.from_env()` 读取并冻结；完整环境变量表见 [配置模板](.env.example) 与 [.env.example](.env.example)。核心：`APP_ENV`、`FLASK_RUN_HOST/PORT/DEBUG`、`DB_*`、`TOKEN_SECRET/TOKEN_EXPIRES_IN`、`ADMIN_*`、`TEACHER_AUTH_CODE`、`MAX_CONTENT_LENGTH/MAX_UPLOAD_MB/ALLOWED_UPLOAD_EXTENSIONS/UPLOADS_DIR`；AI 驱动：`AI_OFFICIAL_BASE_URL/AI_OFFICIAL_API_KEY/AI_OFFICIAL_MODEL/AI_REQUEST_TIMEOUT/AI_ALLOW_PRIVATE_BASE_URL/AI_TRUSTED_HOSTS/AI_SETTINGS_SECRET`；真实 Key 仅放本地 `backend/.env`（已忽略）。生产强校验 DB 密码非空且非 root、`TOKEN_SECRET` ≥32 字符、管理员/教师认证配置齐全、debug 关闭。
+- 配置只在 `app/core/config.py::Settings.from_env()` 读取并冻结；完整环境变量表见 [.env.example](.env.example)。核心：`APP_ENV`、`FLASK_RUN_HOST/PORT/DEBUG`、`DB_*`、`TOKEN_SECRET/TOKEN_EXPIRES_IN`、`ADMIN_*`、`TEACHER_AUTH_CODE`、`MAX_CONTENT_LENGTH/MAX_UPLOAD_MB/ALLOWED_UPLOAD_EXTENSIONS/UPLOADS_DIR`；AI 驱动：`AI_OFFICIAL_BASE_URL/AI_OFFICIAL_API_KEY/AI_OFFICIAL_MODEL/AI_REQUEST_TIMEOUT/AI_ALLOW_PRIVATE_BASE_URL/AI_TRUSTED_HOSTS/AI_SETTINGS_SECRET`，Agent 运行时：`AI_AGENT_MAX_STEPS/AI_AGENT_SOFT_TOKEN_LIMIT/AI_AGENT_HARD_TOKEN_LIMIT/AI_TOOL_RESULT_MAX_CHARS/AI_DEFAULT_MAX_TOKENS`；真实 Key 仅放本地 `backend/.env`（已忽略）。生产强校验 DB 密码非空且非 root、`TOKEN_SECRET` ≥32 字符、管理员/教师认证配置齐全、debug 关闭。
 - 既有模块新增用例：`schemas.py`（DTO）→ `repository.py`（conn SQL）→ `service.py`（规则/事务）→ `router.py`（鉴权/校验/包装）→ 补单元/契约/集成测试与模块 README/接口契约/产品条款。
 - 新增业务模块：建 `app/modules/<name>/`（router/schemas/service/repository/README + 按需 public/models）→ 在 `container.py` 装配并注册蓝图 → 新增 Alembic revision（见 [database/README.md](../database/README.md)）→ 更新 [模块索引](app/modules/README.md)、架构/接口/产品文档与测试。
 - 不预留未使用接口；新外部依赖放 core 或模块适配层，经 Container 注入。

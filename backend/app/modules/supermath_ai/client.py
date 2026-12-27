@@ -4,7 +4,7 @@ import socket
 import time
 import urllib.error
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlsplit, urlunsplit
 
@@ -25,6 +25,61 @@ class UpstreamError(Exception):
 
 class UpstreamTimeoutError(UpstreamError):
     pass
+
+
+@dataclass
+class CompletionResult:
+    """One chat-completions reply, including optional tool calls and usage."""
+
+    content: str
+    latency_ms: int
+    tool_calls: List[Dict[str, Any]] = field(default_factory=list)
+    finish_reason: str = ""
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    reasoning_content: str = ""
+
+    def assistant_message(self) -> Dict[str, Any]:
+        """Rebuild the assistant turn exactly as it must be sent back when tools are used."""
+        message: Dict[str, Any] = {"role": "assistant", "content": self.content}
+        if self.tool_calls:
+            message["tool_calls"] = self.tool_calls
+        if self.reasoning_content:
+            message["reasoning_content"] = self.reasoning_content
+        return message
+
+
+def _as_int(value: Any) -> int:
+    try:
+        return max(0, int(value))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _normalize_tool_calls(raw_calls: Any) -> List[Dict[str, Any]]:
+    calls: List[Dict[str, Any]] = []
+    if not isinstance(raw_calls, list):
+        return calls
+    for item in raw_calls:
+        if not isinstance(item, dict):
+            continue
+        function = item.get("function")
+        if not isinstance(function, dict):
+            continue
+        name = function.get("name")
+        if not isinstance(name, str) or not name.strip():
+            continue
+        arguments = function.get("arguments")
+        if not isinstance(arguments, str):
+            arguments = json.dumps(arguments if arguments is not None else {}, ensure_ascii=False)
+        calls.append(
+            {
+                "id": str(item.get("id") or f"call_{len(calls)}"),
+                "type": "function",
+                "function": {"name": name.strip(), "arguments": arguments},
+            }
+        )
+    return calls
 
 
 def normalize_base_url(raw: str, allow_private: bool = False) -> str:
@@ -97,12 +152,14 @@ class OpenAICompatibleClient:
         self._allow_private = allow_private_base_url
         self._trusted_hosts = tuple(trusted_hosts)
 
-    def chat(
+    def complete(
         self,
         config: ProviderConfig,
-        messages: List[Dict[str, str]],
+        messages: List[Dict[str, Any]],
+        tools: Optional[List[Dict[str, Any]]] = None,
         max_tokens: Optional[int] = None,
-    ) -> Tuple[str, int]:
+    ) -> CompletionResult:
+        """POST one chat-completions request; supports tool_calls and usage accounting."""
         try:
             base_url = normalize_base_url(config.base_url, self._allow_private)
         except ValueError as exc:
@@ -115,6 +172,8 @@ class OpenAICompatibleClient:
             "temperature": 0.2,
             "stream": False,
         }
+        if tools:
+            payload["tools"] = tools
         if max_tokens is not None:
             payload["max_tokens"] = max_tokens
         request = urllib.request.Request(
@@ -151,9 +210,38 @@ class OpenAICompatibleClient:
             raise UpstreamError("AI 服务响应过大")
         try:
             body = json.loads(raw.decode("utf-8"))
-            content = body["choices"][0]["message"]["content"]
+            choice = body["choices"][0]
+            message = choice["message"]
+            if not isinstance(message, dict):
+                raise TypeError("message must be an object")
         except (ValueError, TypeError, KeyError, IndexError, UnicodeDecodeError) as exc:
             raise UpstreamError("AI 服务返回格式无法解析") from exc
-        if not isinstance(content, str) or not content.strip():
+        content = message.get("content")
+        content_text = content.strip() if isinstance(content, str) else ""
+        tool_calls = _normalize_tool_calls(message.get("tool_calls"))
+        if not content_text and not tool_calls:
             raise UpstreamError("AI 服务未返回有效内容")
-        return content.strip(), latency_ms
+        usage = body.get("usage") if isinstance(body, dict) else None
+        usage = usage if isinstance(usage, dict) else {}
+        reasoning = message.get("reasoning_content")
+        return CompletionResult(
+            content=content_text,
+            latency_ms=latency_ms,
+            tool_calls=tool_calls,
+            finish_reason=str(choice.get("finish_reason") or ""),
+            prompt_tokens=_as_int(usage.get("prompt_tokens")),
+            completion_tokens=_as_int(usage.get("completion_tokens")),
+            reasoning_content=reasoning if isinstance(reasoning, str) else "",
+        )
+
+    def chat(
+        self,
+        config: ProviderConfig,
+        messages: List[Dict[str, Any]],
+        max_tokens: Optional[int] = None,
+    ) -> Tuple[str, int]:
+        """Single-step text completion kept for callers that do not use tools."""
+        result = self.complete(config, messages, max_tokens=max_tokens)
+        if result.tool_calls or not result.content:
+            raise UpstreamError("AI 服务未返回有效内容")
+        return result.content, result.latency_ms

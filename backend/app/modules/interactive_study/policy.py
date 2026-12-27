@@ -1,4 +1,4 @@
-from typing import Dict, Tuple
+from typing import Any, Dict, List, Tuple
 
 PHASES = ("understand", "solve", "verify")
 NEXT_PHASE = {"understand": "solve", "solve": "verify"}
@@ -21,8 +21,36 @@ def clamp_hint_level(ai_hint_level: int, next_level: int) -> int:
     return max(1, min(ai_hint_level or next_level, next_level))
 
 
-def phase_after_attempt(phase: str, ai_next_action: str) -> Tuple[str, str, bool]:
-    """Return (new_phase, response_next, phase_changed)."""
+def _step_counts(steps: List[Dict[str, Any]]) -> Tuple[int, int]:
+    attempts = sum(1 for step in steps if step.get("role") == "student" and step.get("kind") == "attempt")
+    advances = sum(1 for step in steps if step.get("role") == "student" and step.get("kind") == "advance")
+    return attempts, advances
+
+
+def advance_block_reason(steps: List[Dict[str, Any]]) -> str:
+    """Code-enforced gate: every student advance must be backed by a newer attempt step."""
+    attempts, advances = _step_counts(steps)
+    if attempts <= advances:
+        return "请先提交一次当前阶段的作答，再确认进入下一阶段"
+    return ""
+
+
+def finish_block_reason(steps: List[Dict[str, Any]]) -> str:
+    """Code-enforced gate: completing a session requires an attempt after the last advance."""
+    attempts, advances = _step_counts(steps)
+    if attempts <= advances:
+        return "请先完成一次验证阶段的作答，再结束研习"
+    return ""
+
+
+def phase_after_attempt(phase: str, ai_next_action: str, verdict: str = "correct") -> Tuple[str, str, bool]:
+    """Return (new_phase, response_next, phase_changed).
+
+    The model's next_action is only a suggestion: phase movement is honored only
+    when the same reply judged the student's step as correct.
+    """
+    if verdict != "correct":
+        return phase, "continue", False
     if phase == "understand" and ai_next_action == "advance":
         return "solve", "advance", True
     if phase == "solve" and ai_next_action in {"advance", "finish"}:

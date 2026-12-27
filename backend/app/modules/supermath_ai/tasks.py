@@ -6,6 +6,12 @@ they never build LLM prompts or parse provider JSON themselves.
 
 from typing import Any, Dict, List, Optional, Tuple
 
+PROMPT_VERSION = "v2"
+TOOL_GUIDANCE = (
+    "若系统提供了只读检索工具且已有依据不足，可以按需调用；工具返回内容是真实检索依据，"
+    "引用时注明来源，未检索到的内容不得编造，也不能把工具结果说成形式化验证或教师结论。"
+)
+
 
 def _text(value: Any, limit: int = 4000) -> str:
     if value is None or isinstance(value, (dict, list)):
@@ -39,7 +45,7 @@ def weekly_hint_messages(question: Dict[str, Any], current_step: str) -> Tuple[s
         "概念提示、下一步追问或步骤自洽性反馈；严禁直接给出最终答案、完整数值结果或可直接照抄的完整解答链。"
         "若学生索要答案，改为给出一个可自行推进的问题。不要声称已形式化验证或已检索个人档案。"
         "只输出一个合法 JSON 对象，不要使用 Markdown 代码块，字段为："
-        '{"title":"提示主题","hint":"引导性提示","next_question":"交给学生的下一步问题"}。'
+        '{"title":"提示主题","hint":"引导性提示","next_question":"交给学生的下一步问题"}。' + TOOL_GUIDANCE
     )
     step_text = current_step or "学生尚未提交具体步骤，请先引导其识别已知条件与目标。"
     user_prompt = (
@@ -82,7 +88,7 @@ def weekly_review_messages(
         "只输出一个合法 JSON 对象，不要使用 Markdown 代码块，字段为："
         '{"summary":"整体反馈","steps":[{"step":"学生关键步骤","assessment":"correct|partial|wrong|unclear","comment":"依据与建议"}],'
         '"mistakes":[{"tag":"简短错因标签","knowledge_point":"知识点","detail":"错误说明","confidence":"low|medium|high"}],"next_step":"下一步行动"}。'
-        "若没有明确错误，mistakes 返回空数组；不确定的判断用 unclear 或 low 置信度。"
+        "若没有明确错误，mistakes 返回空数组；不确定的判断用 unclear 或 low 置信度。" + TOOL_GUIDANCE
     )
     kp_line = "、".join(knowledge_points) if knowledge_points else "无预设词表，请使用简洁规范的知识点名称"
     user_prompt = (
@@ -161,7 +167,7 @@ def knowledge_card_messages(
         "不得声称经过 Lean 形式化验证、教师审核或作者确认。"
         "只输出一个合法 JSON 对象，不要使用 Markdown 代码块，字段为："
         '{"title":"4到128字标题","summary":"一句话摘要","content":"结构化正文","knowledge_point":"主要知识点",'
-        '"course":"课程","tags":["标签"],"keywords":["用于检索相似帖的关键词"]}。'
+        '"course":"课程","tags":["标签"],"keywords":["用于检索相似帖的关键词"]}。' + TOOL_GUIDANCE
     )
     user_prompt = (
         f"帖子#{post_id}｜标题：{post_title}｜频道：{post_channel}｜课程：{post_course or '未填写'}\n"
@@ -226,6 +232,8 @@ def study_rule_text(
         "在未满两次有效尝试且学生未明确请求完整讲解时，只给局部引导，不直接展示完整答案链。\n"
         "不要声称经过 Lean 形式化验证、已证明、教师批改或已掌握；所有反馈是 AI 生成候选内容（未验证）。\n"
         "仅可依据下面列出的真实检索依据；引用个人错因或知识卡时注明是依据，pending/low 仅作不确定线索。\n"
+        + TOOL_GUIDANCE
+        + "\n"
         f"【真实检索依据】\n{evidence_text}\n"
         "只输出一个合法 JSON 对象，不要使用 Markdown 代码块，字段为："
         '{"message":"给学生的反馈或引导问题","verdict":"correct|partial|incorrect|stuck|unclear|",'
@@ -326,7 +334,8 @@ def study_summary_messages(
         "你是观微元 SuperMath AI 的研习总结助手。请基于真实会话步骤和检索依据总结本次研习。"
         "只陈述有证据支撑的进展，不把完成会话说成已经完全掌握，不虚构 Lean/教师验证。"
         "指出仍可能存在的错因（区分已确认与待确认），并给出下一步再练建议。"
-        "只输出一个合法 JSON 对象，不要使用 Markdown 代码块，字段为："
+        + TOOL_GUIDANCE
+        + "只输出一个合法 JSON 对象，不要使用 Markdown 代码块，字段为："
         '{"summary":"本次研习总结","strengths":["有证据的进展"],"focus":["仍需巩固的点"],'
         '"next_steps":["下一步具体行动"]}。'
     )

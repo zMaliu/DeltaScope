@@ -9,12 +9,12 @@
 product/
 ├── README.md               # 本文件：产品工作区导航、维护规范
 ├── product-design.md       # 产品设计与业务规则 v2.0（总纲，当前唯一正式主文档）
-├── development-status.xlsx # 开发状态总表（144 项功能/模块总览公式/迭代计划/下拉字典/变更记录）
+├── development-status.xlsx # 开发状态表（144 项功能说明 + 模块总览 + 下一周工作分工）
 ├── modules/                # 8 份模块详细设计工作稿 + 索引（定位/场景/页面结构/功能详解/验收标准）
 │   ├── README.md
 │   └── supermath-ai.md · weekly-practice.md · knowledge-commons.md · interactive-study.md
 │       learning-archive.md · identity-access.md · learning-content.md · media-upload.md
-└── reference/              # 原始需求、汇报与原型材料（只读归档）
+└── reference/              # 原始材料分级归档（公开脱敏素材 / 本地私有原件 ignored）
     ├── README.md
     ├── presentation/media/ # 已脱敏的公开原型/概念设计素材（跟踪）
     └── private/            # 个人/团队材料原件【ignored，仅本地保留，不入库】

@@ -308,7 +308,7 @@ def search_related_posts(
 def search_published_cards(conn: Any, query: str = "", limit: int = 3) -> List[Dict[str, Any]]:
     sql = """
     SELECT id, title, summary, course, knowledge_point, version, verification_status, updated_at
-    FROM knowledge_cards WHERE status = 'published'
+    FROM knowledge_cards WHERE status = 'published' AND verification_status = 'AUTHOR_CONFIRMED'
     """
     params: List[Any] = []
     if query.strip():

@@ -6,8 +6,10 @@ from app.modules.interactive_study import repository as repo
 from app.modules.interactive_study.context import gather_context
 from app.modules.interactive_study.policy import (
     NEXT_PHASE,
+    advance_block_reason,
     attempt_allowance,
     clamp_hint_level,
+    finish_block_reason,
     hint_allowance,
     mistake_item,
     phase_after_attempt,
@@ -100,6 +102,7 @@ class InteractiveStudyService:
             node_name=str(node["name"]),
             node_description=str(node.get("description") or ""),
         )
+        evidence = list(result.get("evidence") or evidence)
         normal = result["result"]
         message = _text(normal.get("message"), 8000)
         if not message:
@@ -380,6 +383,10 @@ class InteractiveStudyService:
                 raise ValueError("当前阶段不能继续推进；请完成最终验证并结束研习")
             with db.connection() as conn:
                 attempts = repo.count_attempts(conn, session_id)
+                steps = repo.list_steps(conn, session_id)
+            blocked = advance_block_reason(steps)
+            if blocked:
+                raise ValueError(blocked)
             target_phase = NEXT_PHASE[phase]
             message = request.content or "我已理解当前阶段，继续下一步。"
             self._insert_student_step(db, session, user_id, "advance", message)
@@ -398,6 +405,7 @@ class InteractiveStudyService:
             )
             kind = "transition"
 
+        evidence = list(result.get("evidence") or evidence)
         normal = result["result"]
         if not normal.get("message"):
             raise ApiError("AI 返回内容为空，请重试", status_code=502, code=502)
@@ -406,7 +414,7 @@ class InteractiveStudyService:
         hint_level = 0
         if request.action == "attempt":
             new_phase, response_next, _ = phase_after_attempt(
-                phase, str(normal.get("next_action") or "continue")
+                phase, str(normal.get("next_action") or "continue"), str(normal.get("verdict") or "")
             )
         elif request.action == "hint":
             hint_level = clamp_hint_level(int(normal.get("hint_level") or 0), next_level)
@@ -506,6 +514,9 @@ class InteractiveStudyService:
                 "recommendations": [],
                 "evidence": [],
             }
+        blocked = finish_block_reason(steps)
+        if blocked:
+            raise ValueError(blocked)
         node = self._node_for_session(session)
         question = self._question_context(session)
         evidence, evidence_text = gather_context(user_id, node, question, self._archive, self._knowledge)
@@ -523,6 +534,7 @@ class InteractiveStudyService:
             evidence_text=evidence_text,
             transcript="\n".join(transcript_lines),
         )
+        evidence = list(result.get("evidence") or evidence)
         normal = result["result"]
         summary = _text(normal.get("summary"), 5000)
         strengths = [item for item in _as_list(normal.get("strengths")) if _text(item, 300)]

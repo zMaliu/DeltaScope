@@ -74,35 +74,38 @@ def insert_ai_task(
     evidence: List[Dict[str, Any]],
     error_message: str,
     latency_ms: int,
+    tool_trace: Optional[List[Dict[str, Any]]] = None,
 ) -> int:
-    sql = """
-    INSERT INTO ai_tasks
-    (user_id, scene, task_type, source_type, source_id, provider_source, model, prompt_version, status,
-     verification_status, request_excerpt, output_text, output_json, evidence, error_message, latency_ms, created_at)
-    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW())
-    """
+    columns = (
+        "user_id, scene, task_type, source_type, source_id, provider_source, model, prompt_version, status, "
+        "verification_status, request_excerpt, output_text, output_json, evidence, error_message, latency_ms, created_at"
+    )
+    values: List[Any] = [
+        user_id,
+        scene,
+        task_type,
+        source_type,
+        source_id,
+        provider_source,
+        model,
+        prompt_version,
+        status,
+        verification_status,
+        request_excerpt,
+        output_text,
+        json.dumps(output_json, ensure_ascii=False) if output_json is not None else None,
+        json.dumps(evidence, ensure_ascii=False),
+        error_message[:255],
+        max(0, int(latency_ms)),
+    ]
+    placeholders = "%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW()"
+    if tool_trace is not None:
+        columns += ", tool_trace"
+        placeholders += ", %s"
+        values.append(json.dumps(tool_trace, ensure_ascii=False))
+    sql = f"INSERT INTO ai_tasks ({columns}) VALUES ({placeholders})"
     with conn.cursor() as cursor:
-        cursor.execute(
-            sql,
-            (
-                user_id,
-                scene,
-                task_type,
-                source_type,
-                source_id,
-                provider_source,
-                model,
-                prompt_version,
-                status,
-                verification_status,
-                request_excerpt,
-                output_text,
-                json.dumps(output_json, ensure_ascii=False) if output_json is not None else None,
-                json.dumps(evidence, ensure_ascii=False),
-                error_message[:255],
-                max(0, int(latency_ms)),
-            ),
-        )
+        cursor.execute(sql, tuple(values))
         return int(cursor.lastrowid)
 
 
@@ -111,6 +114,8 @@ def _decode_task(row: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
         return None
     row["output_json"] = _decode_json(row.get("output_json"), None)
     row["evidence"] = _decode_json(row.get("evidence"), [])
+    if "tool_trace" in row:
+        row["tool_trace"] = _decode_json(row.get("tool_trace"), [])
     return row
 
 
@@ -119,7 +124,7 @@ def get_latest_ai_task(
 ) -> Optional[Dict[str, Any]]:
     sql = """
     SELECT id, user_id, scene, task_type, source_type, source_id, provider_source, model, status,
-           verification_status, output_text, output_json, evidence, error_message, latency_ms, created_at
+           verification_status, output_text, output_json, evidence, error_message, latency_ms, tool_trace, created_at
     FROM ai_tasks
     WHERE user_id = %s AND scene = %s AND task_type = %s AND source_type = %s AND source_id = %s
       AND status = 'succeeded'

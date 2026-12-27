@@ -235,6 +235,11 @@ class WeeklyPracticeService:
         answer_text = (row.get("answer_text") or "").strip()
         if not answer_text:
             raise ValueError("本次作答仅含图片，当前未接入 OCR，无法分析具体步骤；请以教师批改反馈为准")
+        # Idempotent review: a repeated POST reuses the latest successful AI review instead of
+        # re-running the model and inflating learning_mistakes.occurrence_count for the same submission.
+        latest = ai.get_latest_weekly_review(user_id, submission_id)
+        if latest:
+            return self._review_payload(row, latest["review"], latest["task"])
         knowledge_points: List[str] = []
         if self._content is not None:
             knowledge_points = [str(item["name"]) for item in self._content.list_knowledge_points()]

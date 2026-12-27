@@ -112,3 +112,39 @@
 - 后端：ruff、black、mypy、pytest 全部通过（无数据库的单元/契约测试；真实 MySQL 由本地 Docker 与微信开发者工具端到端覆盖）。
 - 前端：eslint、prettier 检查、Node 测试全部通过。
 - 微信开发者工具（官方 CLI + `miniprogram-automator`，真实 DeepSeek `deepseek-chat`）：登录 → 中枢 → 周题提示 → 文字步骤提交 → 自动 AI 复盘 → 错因归档 → 论坛发帖/回复 → AI 知识卡草稿 → 作者编辑 → 作者确认发布 → 公共知识卡库 → 学生错题记忆确认 → 交互研习开场（证据同时含个人错题与已发布知识卡）→ L1 提示 → 两次尝试 → 显式完整讲解 → 理解/求解/验证三阶段推进 → AI 总结与推荐 → 中枢统计更新。
+
+## 8. Agent 运行时规范化（2026-12-26，借鉴 NamiAgent）
+
+参考 [NamiAgent](https://github.com/aa1143/NamiAgent.git) 的最小循环、工具注册与权限分层、上下文预算、代码强制规则，对 SuperMath AI 做如下调整，保持既有类型化任务与 HTTP 契约兼容：
+
+| 借鉴点 | SuperMath AI 落地 |
+|---|---|
+| `agent.py` 的 while 循环：调模型 → 执行工具 → 结果写回上下文 → 再调模型 | 新增 `supermath_ai/agent_loop.py`：`AgentLoop.run` 以 `AI_AGENT_MAX_STEPS`（默认 5）为上限；模型返回 `tool_calls` 时逐个解析参数、过权限、执行并把 `role=tool` 结果追加到 messages；无 `tool_calls` 才产出最终文本。超步数/超硬预算返回 502 并写失败审计。 |
+| `tools.py` 注册表 + 统一执行器（永不抛异常、截断输出） | 新增 `supermath_ai/tools.py`：`ToolRegistry` + JSON Schema；内置三个只读工具 `search_my_mistakes` / `search_knowledge_cards` / `get_weekly_question`，数据来自容器注入的 `ToolDependencies`（只调用各模块 public API）；未知工具/非法参数/内部异常都转成文本错误回给模型，不中断循环。 |
+| `permissions.py` 硬规则 → 风险分级 → 人工确认，非交互默认拒绝 | `PermissionManager`：参数先过 JSON Schema（类型、必填、枚举、范围、长度、多余参数拒绝）；再按 `Risk.SAFE/CONFIRM/DENY` 分级；默认 `read_only` 模式只允许 SAFE 工具，`CONFIRM` 在无确认通道时 fail-closed；内置工具不存在写操作，模型不能改库。 |
+| `context.py` 截断 → 清理旧工具结果 → 摘要压缩与 token 软/硬阈值 | 新增 `supermath_ai/context.py`：单条工具结果保留首尾；`prompt_tokens`（优先用上游 `usage.prompt_tokens`，否则估算）超软限清理旧工具结果为占位符（保留最近 3 条）；超硬限停止循环。未引入 LLM 摘要压缩，避免额外费用。 |
+| 技能/提示集中、可审计 | 提示版本升为 `v2`（`tasks.PROMPT_VERSION`），各任务提示追加 `TOOL_GUIDANCE` 约束“仅按需调用只读工具、引用注明来源、不得编造”。 |
+| 记忆/计划等（按需裁剪） | 不引入长期记忆写入、计划模式、子 Agent、定时任务等本地编码 Agent 能力；SuperMath 的“记忆”仍是既有错题库/知识卡，写入仍由业务动作驱动。 |
+
+### 8.1 数据与兼容
+
+- 新增 Alembic `0005_ai_task_tool_trace`：`ai_tasks.tool_trace JSON NULL`，记录每次成功任务的工具调用轨迹（工具名、是否放行、是否成功、错误摘要）；无工具调用的旧路径写入完全不变。
+- `OpenAICompatibleClient.complete()` 新增 `tools` 请求与 `tool_calls/usage/reasoning_content` 解析；`chat()` 保留旧签名与旧请求体（无 tools 字段）。带工具调用时按 NamiAgent 的做法把模型返回的 `reasoning_content` 原样放回 assistant 消息再发回上游。
+- 兼容降级：客户端不提供 `complete()` 或任务未配置可用工具时，`SuperMathAiService._run_messages` 退回单次 `chat()`；既有 FakeClient 测试与业务调用无需改动。
+- 通用 `POST /chat` 现在会向模型提供只读工具（个人错题、公共知识卡；带 `question_id` 时含周题读取），响应 `evidence` 可包含工具证据对象并新增 `tool_trace`；`AiChatResponse.evidence` 从 `List[str]` 放宽为 `List[Any]`。
+- 环境变量新增：`AI_AGENT_MAX_STEPS`（5）、`AI_AGENT_SOFT_TOKEN_LIMIT`（12000）、`AI_AGENT_HARD_TOKEN_LIMIT`（20000）、`AI_TOOL_RESULT_MAX_CHARS`（3000）、`AI_DEFAULT_MAX_TOKENS`（0=不设置）。
+
+### 8.2 代码强制的业务规则（不只靠提示词）
+
+- **交互研习推进**：`student advance` 必须在最近一次推进之后有新的一次学生 `attempt`（`policy.advance_block_reason`），否则 400 拒绝；AI 在 `attempt` 回复中建议的 `advance/finish` 仅当同一回复 `verdict=correct` 时才被采纳（`policy.phase_after_attempt`）。
+- **交互研习完成**：`finish confirm` 需处于 `verify` 且存在晚于最后一次推进的作答（`policy.finish_block_reason`），杜绝零作答通关；仍以 `AI_GENERATED` 记录总结。
+- **周题复盘幂等**：`generate_submission_review` 若已存在成功复盘任务则直接复用，不再重复调用模型或累加 `learning_mistakes.occurrence_count`。
+- **周题选择**：`get_current_active_question` 改为 `ORDER BY deadline ASC`，中枢与提交入口取最近截止的开放题。
+- **公共知识卡检索**：`search_published_cards` 额外过滤 `verification_status='AUTHOR_CONFIRMED'`，保证进入模型上下文的卡片已经作者确认。
+
+### 8.3 测试映射
+
+- `backend/tests/test_agent_tools.py`：工具 Schema/校验/异常兜底、只读工具用户隔离与证据、权限分级与默认拒绝、上下文截断/清理、`complete()` 解析。
+- `backend/tests/test_agent_loop.py`：脚本化假模型的工具循环、拒绝路径、工具异常、最大步数、软/硬预算、类型化任务接入工具并合并证据与 `tool_trace`。
+- `backend/tests/test_study_and_review_guards.py`：阶段推进/完成门槛与复盘幂等。
+- 基线（2026-12-26 本次改动后）：后端 `ruff`、`black --check`、`mypy` 通过；`pytest` 共 **93 passed, 2 skipped**（跳过项为需 MySQL 的集成测试）。前端未改动。

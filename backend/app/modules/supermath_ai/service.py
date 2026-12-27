@@ -8,6 +8,7 @@ from app.core.database import Database
 from app.core.errors import ApiError
 from app.modules.supermath_ai import repository as repo
 from app.modules.supermath_ai import tasks
+from app.modules.supermath_ai.agent_loop import AgentLoop, AgentLoopError
 from app.modules.supermath_ai.client import (
     OpenAICompatibleClient,
     ProviderConfig,
@@ -17,6 +18,14 @@ from app.modules.supermath_ai.client import (
 )
 from app.modules.supermath_ai.crypto import decrypt_secret, encrypt_secret
 from app.modules.supermath_ai.schemas import AiChatRequest, AiProviderUpdateRequest
+from app.modules.supermath_ai.tools import (
+    GET_WEEKLY_QUESTION,
+    SEARCH_KNOWLEDGE_CARDS,
+    SEARCH_MY_MISTAKES,
+    PermissionManager,
+    ToolDependencies,
+    build_default_registry,
+)
 
 SCENE_LABELS = {
     "general": "通用学习提问",
@@ -74,6 +83,7 @@ class SuperMathAiService:
         db: Database,
         settings: Settings,
         client: Optional[OpenAICompatibleClient] = None,
+        tools: Optional[ToolDependencies] = None,
     ) -> None:
         self._db = db
         self._settings = settings
@@ -83,6 +93,17 @@ class SuperMathAiService:
             trusted_hosts=tuple(sorted(settings.ai_trusted_hosts)),
         )
         self._secret = settings.ai_settings_secret or settings.token_secret
+        self._registry = build_default_registry(tools)
+        self._permissions = PermissionManager(self._registry, mode="read_only")
+        self._agent = AgentLoop(
+            self._client,
+            self._registry,
+            self._permissions,
+            max_steps=settings.ai_agent_max_steps,
+            soft_token_limit=settings.ai_agent_soft_token_limit,
+            hard_token_limit=settings.ai_agent_hard_token_limit,
+            tool_result_max_chars=settings.ai_tool_result_max_chars,
+        )
 
     @property
     def _official_available(self) -> bool:
@@ -179,15 +200,67 @@ class SuperMathAiService:
             "未配置可用的 AI API：请先填写个人 API 配置，或由管理员配置官方 API", status_code=503, code=503
         )
 
+    @staticmethod
+    def _as_api_error(exc: Exception) -> ApiError:
+        if isinstance(exc, UpstreamTimeoutError):
+            return ApiError("AI 服务连接超时，请稍后重试", status_code=504, code=504)
+        if isinstance(exc, AgentLoopError):
+            return ApiError(f"AI 服务调用失败：{exc}", status_code=502, code=502)
+        return ApiError(f"AI 服务调用失败：{exc}", status_code=502, code=502)
+
     def _call_provider(
-        self, config: ProviderConfig, messages: List[Dict[str, str]], max_tokens: Optional[int] = None
+        self, config: ProviderConfig, messages: List[Dict[str, Any]], max_tokens: Optional[int] = None
     ) -> tuple:
         try:
             return self._client.chat(config, messages, max_tokens=max_tokens)
-        except UpstreamTimeoutError as exc:
-            raise ApiError("AI 服务连接超时，请稍后重试", status_code=504, code=504) from exc
-        except UpstreamError as exc:
-            raise ApiError(f"AI 服务调用失败：{exc}", status_code=502, code=502) from exc
+        except (UpstreamTimeoutError, UpstreamError) as exc:
+            raise self._as_api_error(exc) from exc
+
+    def _available_tools(self, names: List[str]) -> List[str]:
+        return [name for name in names if self._registry.get(name) is not None]
+
+    def _effective_max_tokens(self, max_tokens: Optional[int]) -> Optional[int]:
+        if max_tokens is not None:
+            return max_tokens
+        configured = int(self._settings.ai_default_max_tokens or 0)
+        return configured if configured > 0 else None
+
+    def _run_messages(
+        self,
+        user_id: int,
+        config: ProviderConfig,
+        *,
+        system_prompt: str,
+        user_prompt: str,
+        tool_names: Optional[List[str]] = None,
+        max_tokens: Optional[int] = None,
+    ) -> tuple:
+        """Run the bounded read-only tool loop when the client supports it, else one plain completion.
+
+        Returns (content, latency_ms, extra_evidence, tool_trace).
+        """
+        effective_max_tokens = self._effective_max_tokens(max_tokens)
+        names = self._available_tools(tool_names or [])
+        supports_tools = callable(getattr(self._client, "complete", None))
+        if names and supports_tools:
+            try:
+                outcome = self._agent.run(
+                    config,
+                    system_prompt=system_prompt,
+                    user_prompt=user_prompt,
+                    tool_names=names,
+                    user_id=user_id,
+                    max_tokens=effective_max_tokens,
+                )
+            except (UpstreamTimeoutError, UpstreamError, AgentLoopError) as exc:
+                raise self._as_api_error(exc) from exc
+            return outcome.content, outcome.latency_ms, outcome.evidence, outcome.tool_trace
+        messages: List[Dict[str, Any]] = [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ]
+        content, latency_ms = self._call_provider(config, messages, max_tokens=effective_max_tokens)
+        return content, latency_ms, [], []
 
     def _write_task(
         self,
@@ -206,8 +279,30 @@ class SuperMathAiService:
         evidence: Optional[List[Dict[str, Any]]] = None,
         error_message: str = "",
         latency_ms: int = 0,
+        tool_trace: Optional[List[Dict[str, Any]]] = None,
     ) -> int:
         with self._db.transaction() as conn:
+            if tool_trace:
+                return repo.insert_ai_task(
+                    conn,
+                    user_id,
+                    scene,
+                    task_type,
+                    source_type,
+                    source_id,
+                    provider_source,
+                    model,
+                    tasks.PROMPT_VERSION,
+                    status,
+                    "AI_GENERATED",
+                    request_excerpt[:2000],
+                    output_text,
+                    output_json,
+                    evidence or [],
+                    error_message,
+                    latency_ms,
+                    tool_trace=tool_trace,
+                )
             return repo.insert_ai_task(
                 conn,
                 user_id,
@@ -217,7 +312,7 @@ class SuperMathAiService:
                 source_id,
                 provider_source,
                 model,
-                "v1",
+                tasks.PROMPT_VERSION,
                 status,
                 "AI_GENERATED",
                 request_excerpt[:2000],
@@ -251,6 +346,7 @@ class SuperMathAiService:
             TASK_RULES[req.task_type],
             "回答应循序引导、步骤清晰、指出前提与易错点，鼓励学生自己完成关键思考。",
             "你的输出均为 AI 生成候选内容，验证状态为 AI_GENERATED（未验证）；不得声称已经过 Lean 形式化验证、RAG 检索或教师批改，除非系统明确提供了相应结果。",
+            "系统可能提供只读学习工具（个人错题、公共知识卡、已发布周题）。需要依据时再调用，只能引用工具真实返回的内容并注明来源；不可调用工具时直接回答，不得编造检索结果。",
         ]
         context = []
         if req.knowledge_point_id:
@@ -267,13 +363,18 @@ class SuperMathAiService:
         request = AiChatRequest(**payload)
         started = time.monotonic()
         config: Optional[ProviderConfig] = None
+        tool_names = [SEARCH_MY_MISTAKES, SEARCH_KNOWLEDGE_CARDS]
+        if request.question_id:
+            tool_names.append(GET_WEEKLY_QUESTION)
         try:
             config = self._resolve_provider(user_id)
-            messages = [
-                {"role": "system", "content": self._build_system_prompt(request)},
-                {"role": "user", "content": request.prompt.strip()},
-            ]
-            content, latency_ms = self._call_provider(config, messages)
+            content, latency_ms, tool_evidence, tool_trace = self._run_messages(
+                user_id,
+                config,
+                system_prompt=self._build_system_prompt(request),
+                user_prompt=request.prompt.strip(),
+                tool_names=tool_names,
+            )
         except ApiError as exc:
             self._write_task(
                 user_id,
@@ -300,15 +401,18 @@ class SuperMathAiService:
             status="succeeded",
             request_excerpt=request.prompt,
             output_text=content,
+            evidence=tool_evidence,
             latency_ms=latency_ms,
+            tool_trace=tool_trace,
         )
         return {
             "content": content,
             "provider_source": config.source,
             "model": config.model,
             "verification_status": "AI_GENERATED",
-            "evidence": [],
+            "evidence": tool_evidence,
             "latency_ms": latency_ms,
+            "tool_trace": tool_trace,
         }
 
     def run_task(
@@ -325,17 +429,21 @@ class SuperMathAiService:
         evidence: Optional[List[Dict[str, Any]]] = None,
         max_tokens: Optional[int] = None,
         request_excerpt: Optional[str] = None,
+        tools: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
         started = time.monotonic()
         excerpt = request_excerpt if request_excerpt is not None else user_prompt
         config: Optional[ProviderConfig] = None
         try:
             config = self._resolve_provider(user_id)
-            messages = [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ]
-            content, latency_ms = self._call_provider(config, messages, max_tokens=max_tokens)
+            content, latency_ms, tool_evidence, tool_trace = self._run_messages(
+                user_id,
+                config,
+                system_prompt=system_prompt,
+                user_prompt=user_prompt,
+                tool_names=tools,
+                max_tokens=max_tokens,
+            )
             parsed = parse_json_object(content) if expects_json else None
         except ApiError as exc:
             self._write_task(
@@ -353,6 +461,10 @@ class SuperMathAiService:
                 latency_ms=int((time.monotonic() - started) * 1000),
             )
             raise
+        merged_evidence = list(evidence or [])
+        for item in tool_evidence:
+            if item not in merged_evidence:
+                merged_evidence.append(item)
         task_id = self._write_task(
             user_id,
             scene=scene,
@@ -365,8 +477,9 @@ class SuperMathAiService:
             request_excerpt=excerpt,
             output_text=content,
             output_json=parsed,
-            evidence=evidence,
+            evidence=merged_evidence,
             latency_ms=latency_ms,
+            tool_trace=tool_trace,
         )
         return {
             "ok": True,
@@ -377,7 +490,8 @@ class SuperMathAiService:
             "latency_ms": latency_ms,
             "task_id": task_id,
             "verification_status": "AI_GENERATED",
-            "evidence": evidence or [],
+            "evidence": merged_evidence,
+            "tool_trace": tool_trace,
         }
 
     def get_latest_task(
@@ -424,6 +538,7 @@ class SuperMathAiService:
             expects_json=True,
             evidence=evidence,
             request_excerpt=current_step,
+            tools=[SEARCH_KNOWLEDGE_CARDS],
         )
         normalized = tasks.normalize_weekly_hint(result.get("data") or {}, result.get("content") or "")
         return {
@@ -432,7 +547,7 @@ class SuperMathAiService:
             "provider_source": result["provider_source"],
             "model": result["model"],
             "task_id": int(result["task_id"]),
-            "evidence": evidence,
+            "evidence": result["evidence"],
         }
 
     def get_latest_weekly_review(self, user_id: int, submission_id: int) -> Optional[Dict[str, Any]]:
@@ -478,6 +593,7 @@ class SuperMathAiService:
             expects_json=True,
             evidence=evidence or [],
             request_excerpt=answer_text,
+            tools=[SEARCH_MY_MISTAKES],
         )
         review = tasks.normalize_weekly_review(result.get("data") or {}, result.get("content") or "")
         task_view = {
@@ -486,7 +602,7 @@ class SuperMathAiService:
             "model": result["model"],
             "verification_status": "AI_GENERATED",
             "latency_ms": int(result["latency_ms"]),
-            "evidence": evidence or [],
+            "evidence": result["evidence"],
             "created_at": None,
         }
         return {"review": review, "task": task_view}
@@ -521,6 +637,7 @@ class SuperMathAiService:
             expects_json=True,
             evidence=evidence,
             request_excerpt=str(post.get("title") or ""),
+            tools=[SEARCH_KNOWLEDGE_CARDS],
         )
         normalized = tasks.normalize_knowledge_card(
             result.get("data") or {},
@@ -536,6 +653,7 @@ class SuperMathAiService:
             "provider_source": result["provider_source"],
             "model": result["model"],
             "latency_ms": int(result["latency_ms"]),
+            "evidence": result["evidence"],
         }
 
     def run_study_turn(
@@ -583,6 +701,7 @@ class SuperMathAiService:
             expects_json=True,
             evidence=evidence,
             request_excerpt=focus or f"{mode}:{topic}",
+            tools=[SEARCH_MY_MISTAKES, SEARCH_KNOWLEDGE_CARDS],
         )
         normalized = tasks.normalize_study_turn(result.get("data") or {}, result.get("content") or "")
         return {
@@ -591,6 +710,7 @@ class SuperMathAiService:
             "provider_source": result["provider_source"],
             "model": result["model"],
             "latency_ms": int(result["latency_ms"]),
+            "evidence": result["evidence"],
         }
 
     def summarize_study_session(
@@ -618,6 +738,7 @@ class SuperMathAiService:
             expects_json=True,
             evidence=evidence,
             request_excerpt=f"summary:{topic}",
+            tools=[SEARCH_MY_MISTAKES],
         )
         normalized = tasks.normalize_study_summary(result.get("data") or {}, result.get("content") or "")
         return {
@@ -626,4 +747,5 @@ class SuperMathAiService:
             "provider_source": result["provider_source"],
             "model": result["model"],
             "latency_ms": int(result["latency_ms"]),
+            "evidence": result["evidence"],
         }

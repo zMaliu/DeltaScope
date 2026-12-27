@@ -19,6 +19,7 @@ from app.modules.media_upload.router import create_blueprints as create_media_up
 from app.modules.media_upload.service import MediaUploadService
 from app.modules.supermath_ai.router import create_blueprint as create_supermath_ai_blueprint
 from app.modules.supermath_ai.service import SuperMathAiService
+from app.modules.supermath_ai.tools import ToolDependencies
 from app.modules.weekly_practice.router import create_blueprints as create_weekly_practice_blueprints
 from app.modules.weekly_practice.service import WeeklyPracticeService
 from app.read_models.learning_hub import LearningHubService
@@ -37,7 +38,20 @@ class Container:
         self.identity_access = IdentityAccessService(self.db, self.token_service, settings)
         self.learning_content = LearningContentService(self.db)
         self.learning_archive = LearningArchiveService(self.db, self.learning_content)
-        self.supermath_ai = SuperMathAiService(self.db, settings)
+        # SuperMath AI 通过注入的只读回调访问其他模块的 public API，不直接依赖其实现或数据表。
+        self.supermath_ai = SuperMathAiService(
+            self.db,
+            settings,
+            tools=ToolDependencies(
+                retrieve_mistakes=lambda user_id, keyword, limit: self.learning_archive.retrieve_mistakes(
+                    user_id, 0, keyword, limit
+                ),
+                search_knowledge_cards=lambda query, limit: self.knowledge_commons.search_published_cards(
+                    query, limit
+                ),
+                get_question=lambda question_id: self.weekly_practice.get_question_by_id(question_id),
+            ),
+        )
         self.weekly_practice = WeeklyPracticeService(
             self.db,
             ai=self.supermath_ai,

@@ -2,6 +2,28 @@
 
 本项目遵循 Keep a Changelog 结构记录面向开发与架构的显著变更。
 
+## [2026-12-26 · SuperMath AI Agent 运行时规范化（借鉴 NamiAgent）]
+
+### 新增
+
+- **有界只读工具循环**：新增 `supermath_ai/agent_loop.py`（`AgentLoop`、`AgentRunResult`、`AgentLoopError`）——模型请求 `tool_calls` → 参数校验/权限检查 → 执行 → `role=tool` 写回上下文 → 再次调用，`AI_AGENT_MAX_STEPS` 默认 5；超步数/超硬预算 502 并写失败审计。
+- **工具注册表与风险分级权限**：新增 `supermath_ai/tools.py`——`ToolRegistry`/`Tool`/`Risk(SAFE|CONFIRM|DENY)`/`PermissionManager`/`ToolDependencies`；三个只读工具 `search_my_mistakes`、`search_knowledge_cards`、`get_weekly_question` 通过容器注入的 public API 回调访问数据，当前用户由服务端注入；默认 `read_only`，`CONFIRM` 无确认通道 fail-closed，**模型不能直接写库**。
+- **上下文预算**：新增 `supermath_ai/context.py`——工具结果首尾截断（`AI_TOOL_RESULT_MAX_CHARS` 默认 3000）、超软限（默认 12000 token）清理旧工具结果、超硬限（默认 20000）停止循环；优先使用上游 `usage.prompt_tokens`。
+- **客户端升级**：`OpenAICompatibleClient.complete()` 支持 `tools`、`tool_calls`、`usage`、`reasoning_content`（带工具调用时原样回传）；`chat()` 旧签名/旧请求体保持不变，无工具时自动回退单轮调用。
+- **审计扩展**：Alembic `0005_ai_task_tool_trace` 为 `ai_tasks` 增加 `tool_trace JSON NULL`；任务返回 `tool_trace`，Chat 响应 `evidence` 可含工具证据对象；提示版本 `v2`。
+- **类型化任务接入工具并合并证据**：周题 hint→公共知识卡；周题复盘→个人错题；知识卡整理→公共知识卡；研习回合→个人错题+公共知识卡；研习总结→个人错题；证据合并进返回值与审计。
+
+### 修复（代码强制规则）
+
+- 交互研习 `advance` 必须有新的学生 `attempt` 才允许；AI 的 `advance/finish` 建议仅在 `verdict=correct` 时采纳；`finish` 需在 `verify` 阶段且最后推进之后有一次作答，杜绝零作答通关。
+- 周题复盘重复 POST 改为幂等复用已有成功复盘，不再重复调用模型、不再累加错题 `occurrence_count`。
+- `get_current_active_question` 改为 `ORDER BY deadline ASC`（最近截止的开放题）；公共知识卡检索增加 `verification_status='AUTHOR_CONFIRMED'` 过滤。
+
+### 测试
+
+- 新增 `tests/test_agent_tools.py`（10 项）、`tests/test_agent_loop.py`（8 项）、`tests/test_study_and_review_guards.py`（7 项）；后端 `pytest` **93 passed, 2 skipped**（MySQL 集成测试跳过），`ruff`/`black --check`/`mypy` 全部通过；前端未改动。
+- 文档：更新 `backend/app/modules/supermath_ai/README.md`、`docs/supermath-ai-integration.md` 第 8 节、`backend/.env.example`。
+
 ## [2026-12-23 · SuperMath AI 三场景联动] - 2026-12-23
 
 ### 新增

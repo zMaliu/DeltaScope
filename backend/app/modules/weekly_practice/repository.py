@@ -33,7 +33,7 @@ def get_current_active_question(conn: Any, now: datetime) -> Optional[Dict[str, 
     SELECT id, teacher_id, title, content, image_urls, max_score, deadline, status
     FROM questions
     WHERE status = 'published' AND deadline >= %s
-    ORDER BY deadline DESC, id DESC
+    ORDER BY deadline ASC, id ASC
     LIMIT 1
     """
     with conn.cursor() as cursor:

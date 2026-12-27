@@ -71,8 +71,9 @@ class AiChatResponse(BaseModel):
     provider_source: Literal["user", "official"]
     model: str
     verification_status: str = "AI_GENERATED"
-    evidence: List[str] = Field(default_factory=list)
+    evidence: List[Any] = Field(default_factory=list)
     latency_ms: int
+    tool_trace: List[Dict[str, Any]] = Field(default_factory=list)
 
 
 class AiOverviewResponse(BaseModel):

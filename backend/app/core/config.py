@@ -53,6 +53,11 @@ class Settings:
     ai_allow_private_base_url: bool = False
     ai_trusted_hosts: FrozenSet[str] = frozenset()
     ai_settings_secret: str = ""
+    ai_agent_max_steps: int = 5
+    ai_agent_soft_token_limit: int = 12000
+    ai_agent_hard_token_limit: int = 20000
+    ai_tool_result_max_chars: int = 3000
+    ai_default_max_tokens: int = 0
 
     max_upload_mb: int = 5
     allowed_upload_extensions: FrozenSet[str] = frozenset({".jpg", ".jpeg", ".png", ".webp"})
@@ -121,6 +126,11 @@ class Settings:
                 host.strip().lower() for host in os.getenv("AI_TRUSTED_HOSTS", "").split(",") if host.strip()
             ),
             ai_settings_secret=os.getenv("AI_SETTINGS_SECRET", ""),
+            ai_agent_max_steps=_env_int("AI_AGENT_MAX_STEPS", 5),
+            ai_agent_soft_token_limit=_env_int("AI_AGENT_SOFT_TOKEN_LIMIT", 12000),
+            ai_agent_hard_token_limit=_env_int("AI_AGENT_HARD_TOKEN_LIMIT", 20000),
+            ai_tool_result_max_chars=_env_int("AI_TOOL_RESULT_MAX_CHARS", 3000),
+            ai_default_max_tokens=_env_int("AI_DEFAULT_MAX_TOKENS", 0),
             max_upload_mb=_env_int("MAX_UPLOAD_MB", 5),
             allowed_upload_extensions=extensions,
             uploads_dir=uploads_dir,
