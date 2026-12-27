@@ -1,7 +1,7 @@
 # 协作规范（分支、权限与 PR 流程）
 
 > 本文档是项目协作要求的**唯一维护入口**；后续新增或调整的协作要求统一追加到本文，不再散落在聊天或临时约定中。
-> 适用仓库：`zMaliu/DeltaScope`（私有）；最后更新：2026-12-27。
+> 适用仓库：`zMaliu/DeltaScope`（**public**，2026-12-27 起）；最后更新：2026-12-27。
 
 ## 1. 分支模型与权限约定
 
@@ -16,22 +16,27 @@
 - 维护者 `zMaliu` 负责最终审核与合并；成员无合并权。若成员 GitHub 账号与分支名 `gzh`/`cwm` 不一致，以仓库 Settings → Collaborators 中维护者确认的账号对照为准。
 - 当前仓库协作者（以 GitHub Settings → Collaborators 为准）：`zMaliu`（admin）、`Jerry-Chen-sheep`（write）、`Research972`（write 邀请待接受）、`zyhzyh2007`（write 邀请待接受）。待接受邀请的成员需先在 GitHub 接受邀请后才能推送分支/提交 PR。
 
-### 1.1 权限强制力的现状（重要）
+### 1.1 权限强制力的现状（2026-12-27 实测）
 
-本仓库是 GitHub 个人账号下的**私有仓库**，当前账户没有 GitHub Pro：GitHub API 对 rulesets 与经典 branch protection 均返回：
-> `Upgrade to GitHub Pro or make this repository public to enable this feature.`
+仓库已转为 **public**，`main` 已启用服务端 **Branch protection**（经典保护规则，API 返回 200）：
 
-因此服务器端目前**无法**强制“禁止直接 push main / 必须审核后合并 / 必须 CI 通过”；当前依靠：
+- **Require a pull request before merging**：`required_approving_review_count=1`、`require_code_owner_reviews=true`（`.github/CODEOWNERS` 指定 `* @zMaliu`）、`dismiss_stale_reviews=true`、`required_conversation_resolution=true`；
+- **Require status checks to pass**：`strict=true`（分支需为最新 base）、必填检查为 `Backend checks & MySQL integration` 与 `Mini program lint, format & unit tests`（GitHub Actions app id `15368`）；
+- **禁止强推/删除**：`allow_force_pushes=false`、`allow_deletions=false`；
+- **管理员豁免**：`enforce_admins=false`。仓库 owner `zMaliu` 仍可直接推送 `main` 或合并自己的维护提交；成员不是 admin，受上述保护约束：不能直接 push `main`，只能从 `gzh`/`cwm` 提 PR，必须获得 `@zMaliu` 的 Code Owner 批准，且两项 required checks 通过（新 push 会撤销旧批准）才能合并。若要对 owner 也完全强制，需要第二个可审核的管理员账号或组织角色，否则 owner 本人 PR 无法自审。
+- `gzh`、`cwm` 不设置合并保护，保留 write 成员推送权限，同时已快进到最新 `main`。
 
-1. 所有协作者为 `write` 权限（可向仓库分支推送并提交 PR，不具备 admin 权限）；
-2. 团队约定 + 维护者手动审核合并（成员不合并 PR）；
-3. `.github/CODEOWNERS` 将仓库审查所有者设为 `@zMaliu`，PR 自动请求维护者审查（建议开启，见仓库设置）；
-4. 如需**系统级强制**，由维护者选择以下任一方式后再启用保护规则：
-   - 升级 GitHub Pro/Team（保持私有）；或
-   - 将仓库改为 public（**会公开全部源码与历史，必须由维护者明确决定**）；或
-   - 将仓库迁入支持保护的 GitHub 组织方案。
+**尚未能强制的一项：成员自行点击 Merge**。GitHub 个人仓库不支持用户/团队 push restrictions，API 返回：
+> `Only organization repositories can have users and team restrictions`（HTTP 422）
 
-升级/转为 public 后建议为 `main` 配置规则：Require a pull request before merging（至少 1 个 approval、要求 Code Owner 审查、新提交撤销旧 approval、要求所有对话解决）、Require status checks（CI 通过）、Block force pushes、Restrict deletions、Do not allow bypassing；`gzh`/`cwm` 不设置合并保护，保留成员推送权限。
+在保留成员 write（可推送 `gzh`/`cwm`）的前提下，owner 已批准且 checks 通过后 GitHub UI 仍会允许 write 成员点击 Merge；流程上严禁成员自行合并。要系统级禁止成员自行合并，必须二选一：
+
+1. 将成员权限改为 `read`，成员在各自 **Fork** 的 `gzh`/`cwm` 分支开发并向本仓库 `main` 提 PR（上游只有 `zMaliu` 可写/合并）；或
+2. 将仓库迁入 GitHub **组织**，在 `main` 保护规则中启用 users/teams push restrictions 仅允许 `zMaliu`（同时可保留成员 write 推分支）。
+
+当前保留成员 write 权限以维持 `gzh`/`cwm` 推送；如选择上述方案之一，在 GitHub Settings 完成调整后同步更新本节。
+
+> CI 配置已同步修复：CI 后端使用 Python 3.11（`mypy python_version=3.11`，与 Docker 运行时一致）；`main` 提交 `b12f17a` 的 CI 两个 job 均通过。
 
 ## 2. 成员工作流程
 
@@ -95,3 +100,4 @@ git push origin gzh                 # cwm 成员改为 cwm
 | 日期 | 变更 | 说明/负责人 |
 |---|---|---|
 | 2026-12-27 | 初版协作规范；新增 `gzh`、`cwm` 集成分支；约定通过 PR 由 zMaliu 审核后合入 `main` | zMaliu |
+| 2026-12-27 | 仓库转 public；`main` 启用 branch protection（1 approval + Code Owner 审查 + 2 项 required checks + 禁止 force push/删除 + 对话解决）；修复 CI Python/mypy 版本并验证通过 | zMaliu |
