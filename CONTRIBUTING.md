@@ -5,6 +5,7 @@
 - [架构设计](docs/architecture.md)
 - [产品工作区说明](product/README.md) · [业务规则与产品设计](product/product-design.md) · [产品模块文档索引](product/modules/README.md)
 - [接口契约](docs/api-contract.md)
+- [协作规范（分支、权限与 PR 流程，后续协作要求统一放这里）](docs/collaboration.md)
 - [开发规范](docs/development-guide.md)
 - [测试策略](docs/testing.md)
 - [部署与运维](docs/deployment.md)
