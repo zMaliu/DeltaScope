@@ -24,7 +24,8 @@ python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements-dev.txt
 cp .env.example .env
-# 按 .env.example 填写本地 MySQL 与开发密钥后加载环境变量
+# 按 .env.example 填写本地 MySQL 与开发密钥（不要提交）
+set -a; source .env; set +a   # 应用不自动读取 .env，手动启动前必须导出到当前 shell
 python manage.py setup      # Alembic 迁移 + 创建首个管理员
 python main.py
 
@@ -32,8 +33,10 @@ python main.py
 cd ..
 npm ci
 npm run lint:frontend
+npm run format:frontend:check
+npm run test:frontend:coverage
 npm run check:docs
-npm run test:frontend
+npm run check:governance
 ```
 
 Docker 本地启动可直接在根目录执行 `docker compose up -d --build`，容器启动时会自动执行迁移与管理员初始化。

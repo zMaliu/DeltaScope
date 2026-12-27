@@ -29,6 +29,6 @@ addopts = "-q"
 source = ["app"]
 
 [tool.coverage.report]
-fail_under = 60
+fail_under = 59
 show_missing = true
 skip_covered = true

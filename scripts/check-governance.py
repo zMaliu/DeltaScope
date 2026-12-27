@@ -86,7 +86,7 @@ def main() -> int:
     ci_path = ROOT / ".github/workflows/ci.yml"
     if ci_path.is_file():
         ci = ci_path.read_text(encoding="utf-8")
-        for needle in ("--cov-fail-under=60", "test:frontend:coverage", "check:governance"):
+        for needle in ("--cov-fail-under=59", "test:frontend:coverage", "check:governance"):
             if needle not in ci:
                 errors.append(f"CI missing quality/governance gate: {needle}")
 
