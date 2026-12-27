@@ -8,12 +8,13 @@
 | 分支 | 用途 | 谁可以提交 | 合并目标 |
 |---|---|---|---|
 | `main` | 稳定/可发布主分支，唯一正式基线 | **仅维护者 zMaliu 合并**；成员禁止直接 push/直接提交 | — |
-| `gzh` | 成员 gzh 的集成开发分支（长期分支） | gzh 成员本人；维护者保留管理权限 | 通过 PR 合入 `main` |
-| `cwm` | 成员 cwm 的集成开发分支（长期分支） | cwm 成员本人；维护者保留管理权限 | 通过 PR 合入 `main` |
+| `gzh` | 成员可选的开发/集成分支（长期共享分支，不绑定成员） | 所有 write 成员可按任务自主选择；维护者保留管理权限 | 通过 PR 合入 `main` |
+| `cwm` | 成员可选的开发/集成分支（长期共享分支，不绑定成员） | 所有 write 成员可按任务自主选择；维护者保留管理权限 | 通过 PR 合入 `main` |
 
 - `gzh`、`cwm` 已从最新 `main` 创建，初始内容与 `main` 一致。
-- 成员日常在**自己的对应分支**提交与推送，不直接在 `main` 上开发，不合并他人的 PR，不执行 `git push --force` 到 `main`。
-- 维护者 `zMaliu` 负责最终审核与合并；成员无合并权。若成员 GitHub 账号与分支名 `gzh`/`cwm` 不一致，以仓库 Settings → Collaborators 中维护者确认的账号对照为准。
+- `gzh`、`cwm` **只是两个可选的成员开发分支名称，不与任何 GitHub 账号、真实姓名或成员身份绑定**；不存在“某成员只能使用某分支”的限制。每位成员每次开发可按任务自主选择 `gzh` 或 `cwm`（可随时切换、交叉使用），无需向维护者固定分配。
+- 成员日常在**本次自主选定的分支**提交与推送，不直接在 `main` 上开发，不合并他人的 PR，不执行 `git push --force` 到 `main`；同一分支多人协作时由成员自行协调，避免覆盖他人提交。
+- 维护者 `zMaliu` 负责最终审核与合并；成员无合并权。分支名称仅表示工作分支，不代表成员账号，PR 审核只看变更内容与规则。
 - 当前仓库协作者（以 GitHub Settings → Collaborators 为准）：`zMaliu`（admin）、`Jerry-Chen-sheep`（write）、`Research972`（write 邀请待接受）、`zyhzyh2007`（write 邀请待接受）。待接受邀请的成员需先在 GitHub 接受邀请后才能推送分支/提交 PR。
 
 ### 1.1 权限强制力的现状（2026-12-27 实测）
@@ -23,7 +24,7 @@
 - **Require a pull request before merging**：`required_approving_review_count=1`、`require_code_owner_reviews=true`（`.github/CODEOWNERS` 指定 `* @zMaliu`）、`dismiss_stale_reviews=true`、`required_conversation_resolution=true`；
 - **Require status checks to pass**：`strict=true`（分支需为最新 base）、必填检查为 `Backend checks & MySQL integration` 与 `Mini program lint, format & unit tests`（GitHub Actions app id `15368`）；
 - **禁止强推/删除**：`allow_force_pushes=false`、`allow_deletions=false`；
-- **管理员豁免**：`enforce_admins=false`。仓库 owner `zMaliu` 仍可直接推送 `main` 或合并自己的维护提交；成员不是 admin，受上述保护约束：不能直接 push `main`，只能从 `gzh`/`cwm` 提 PR，必须获得 `@zMaliu` 的 Code Owner 批准，且两项 required checks 通过（新 push 会撤销旧批准）才能合并。若要对 owner 也完全强制，需要第二个可审核的管理员账号或组织角色，否则 owner 本人 PR 无法自审。
+- **管理员豁免**：`enforce_admins=false`。仓库 owner `zMaliu` 仍可直接推送 `main` 或合并自己的维护提交；成员不是 admin，受上述保护约束：不能直接 push `main`，可自主选择从 `gzh`/`cwm` 提 PR，必须获得 `@zMaliu` 的 Code Owner 批准，且两项 required checks 通过（新 push 会撤销旧批准）才能合并。若要对 owner 也完全强制，需要第二个可审核的管理员账号或组织角色，否则 owner 本人 PR 无法自审。
 - `gzh`、`cwm` 不设置合并保护，保留 write 成员推送权限，同时已快进到最新 `main`。
 
 **尚未能强制的一项：成员自行点击 Merge**。GitHub 个人仓库不支持用户/团队 push restrictions，API 返回：
@@ -31,7 +32,7 @@
 
 在保留成员 write（可推送 `gzh`/`cwm`）的前提下，owner 已批准且 checks 通过后 GitHub UI 仍会允许 write 成员点击 Merge；流程上严禁成员自行合并。要系统级禁止成员自行合并，必须二选一：
 
-1. 将成员权限改为 `read`，成员在各自 **Fork** 的 `gzh`/`cwm` 分支开发并向本仓库 `main` 提 PR（上游只有 `zMaliu` 可写/合并）；或
+1. 将成员权限改为 `read`，成员在各自 **Fork** 中自主选择 `gzh`/`cwm`（或临时分支）开发并向本仓库 `main` 提 PR（上游只有 `zMaliu` 可写/合并）；或
 2. 将仓库迁入 GitHub **组织**，在 `main` 保护规则中启用 users/teams push restrictions 仅允许 `zMaliu`（同时可保留成员 write 推分支）。
 
 当前保留成员 write 权限以维持 `gzh`/`cwm` 推送；如选择上述方案之一，在 GitHub Settings 完成调整后同步更新本节。
@@ -41,33 +42,33 @@
 ## 2. 成员工作流程
 
 ```bash
-# 首次：获取仓库并切到自己的分支（二选一，替换成 gzh 或 cwm）
+# 首次：获取仓库并自主选择一个成员分支（gzh 或 cwm，任选其一，不绑定成员）
 git clone https://github.com/zMaliu/DeltaScope.git
 cd DeltaScope
 git fetch origin
-git checkout -b gzh origin/gzh      # cwm 成员改为 cwm
+git checkout -b gzh origin/gzh      # 也可改为 cwm，可随时切换
 
-# 每次开发前同步 main（把最新协作规范/主分支改动带入自己的分支）
+# 每次开发前同步 main（把最新协作规范/主分支改动带入本次选择的分支）
 git fetch origin
-git checkout gzh                     # cwm 成员改为 cwm
+git checkout gzh                     # 或 cwm
 git merge origin/main                # 不使用 rebase，避免重写共享分支历史
 
-# 小步提交并推送到自己的分支
+# 小步提交并推送到本次选择的分支
 git add <本次修改的文件>
 git commit -m "type(scope): 简明说明"
-git push origin gzh                 # cwm 成员改为 cwm
+git push origin gzh                 # 或 cwm，取决于本次选择
 ```
 
 **分支同步（维护者合并其他 PR 后）**：成员在下次开发前执行 `git fetch origin && git merge origin/main`（或 GitHub PR 页面 Update branch），解决冲突后在本地跑完验证再推送。禁止把自己的分支 reset/force-push 成与 `main` 不同历史的强制覆盖。
 
 ## 3. 提交 PR 流程（成员 → 维护者）
 
-1. 推送自己的 `gzh` / `cwm` 分支后，在 GitHub 发起 PR：**base = `main`，compare = 自己的分支（`gzh` 或 `cwm`）**。
+1. 推送到本次自主选择的 `gzh` 或 `cwm` 分支后，在 GitHub 发起 PR：**base = `main`，compare = 本次选择的分支（`gzh` 或 `cwm`）**；不要求按成员身份固定分支。
 2. 按 `.github/pull_request_template.md` 填写变更说明、所属模块、验证记录；自检清单逐条确认。
 3. 确认 CI 通过（`.github/workflows/ci.yml`）且没有未解决对话；请求 `@zMaliu` 审核。
 4. 审核意见通过后续提交直接追加到**同一个分支/同一个 PR**，不另开重复 PR；重新运行本地验证并推送。
 5. 只有维护者 `zMaliu` 在审核通过且 CI 通过后点击 Merge 合入 `main`。成员不得自行合并 PR，不得绕过审核直接 push `main`。
-6. 合并后 `gzh`/`cwm` 分支**保留**，不要删除；成员下一次开发前先 `git merge origin/main` 同步。
+6. 合并后 `gzh`/`cwm` 分支**保留**，不要删除；成员下一次开发可自主选择任一分支并先 `git merge origin/main` 同步。
 
 ### 3.1 PR 拆分与内容要求
 
@@ -101,3 +102,4 @@ git push origin gzh                 # cwm 成员改为 cwm
 |---|---|---|
 | 2026-12-27 | 初版协作规范；新增 `gzh`、`cwm` 集成分支；约定通过 PR 由 zMaliu 审核后合入 `main` | zMaliu |
 | 2026-12-27 | 仓库转 public；`main` 启用 branch protection（1 approval + Code Owner 审查 + 2 项 required checks + 禁止 force push/删除 + 对话解决）；修复 CI Python/mypy 版本并验证通过 | zMaliu |
+| 2026-12-27 | **取消成员与分支绑定**：`gzh`、`cwm` 为成员可自主选择的共享开发分支，不要求固定成员对应固定分支 | zMaliu |
